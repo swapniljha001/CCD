@@ -1,0 +1,14 @@
+stages:
+  - build
+
+build-standalone:
+  stage: build
+  image: maven:3.9.11-eclipse-temurin-21
+  script:
+    - mvn --batch-mode --no-transfer-progress clean package
+    - test -s target/MyOpenChess-standalone.jar
+  artifacts:
+    name: "jchess-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - target/MyOpenChess-standalone.jar
+    expire_in: 1 week
