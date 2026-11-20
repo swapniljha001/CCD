@@ -37,7 +37,6 @@
     </dependencies>
 
     <build>
-        <directory>test-output</directory>
         <sourceDirectory>joChess-1.0.1-sources</sourceDirectory>
         <testSourceDirectory>tests</testSourceDirectory>
         <finalName>MyOpenChess-standalone</finalName>
