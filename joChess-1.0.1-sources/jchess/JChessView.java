@@ -219,9 +219,7 @@ public class JChessView extends FrameView implements ActionListener, ComponentLi
             
         }
         promotionBox.setColor(color);
-        JChessApp.getApplication().show(promotionBox);
-
-        return promotionBox.result;
+        return promotionBox.choose(PromotionPolicy.allowedChoices());
     }
 
     public String showSaveWindow() {
