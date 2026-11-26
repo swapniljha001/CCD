@@ -3,8 +3,6 @@ stages:
 
 build-standalone:
   stage: build
-  tags:
-    - manjit-laptop-243
   image: maven:3.9.11-eclipse-temurin-21
   script:
     - mvn --batch-mode --no-transfer-progress clean package
