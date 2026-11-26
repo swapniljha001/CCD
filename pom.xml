@@ -27,10 +27,18 @@
             <artifactId>swing-worker</artifactId>
             <version>1.1</version>
         </dependency>
+
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <version>4.13.2</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
         <sourceDirectory>joChess-1.0.1-sources</sourceDirectory>
+        <testSourceDirectory>tests</testSourceDirectory>
         <finalName>MyOpenChess-standalone</finalName>
 
         <resources>

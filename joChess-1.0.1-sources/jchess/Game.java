@@ -27,9 +27,6 @@ import javax.swing.*;
 import java.awt.*;
 import java.io.File;
 import java.io.BufferedReader;
-import java.io.FileWriter;
-import java.io.FileReader;
-import java.util.Calendar;
 import java.awt.event.ComponentListener;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -89,29 +86,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     public void saveGame(File path)
     {
-        File file = path;
-        FileWriter fileW = null;
         try
         {
-            fileW = new FileWriter(file);
-        }
-        catch (java.io.IOException exc)
-        {
-            System.err.println("error creating fileWriter: " + exc);
-            JOptionPane.showMessageDialog(this, Settings.lang("error_writing_to_file")+": " + exc);
-            return;
-        }
-        Calendar cal = Calendar.getInstance();
-        String str = new String("");
-        String info = new String("[Event \"Game\"]\n[Date \"" + cal.get(cal.YEAR) + "." + (cal.get(cal.MONTH) + 1) + "." + cal.get(cal.DAY_OF_MONTH) + "\"]\n"
-                + "[White \"" + this.settings.playerWhite.name + "\"]\n[Black \"" + this.settings.playerBlack.name + "\"]\n\n");
-        str += info;
-        str += this.moves.getMovesInString();
-        try
-        {
-            fileW.write(str);
-            fileW.flush();
-            fileW.close();
+            GameFileService.save(path, this.settings.playerWhite.name,
+                    this.settings.playerBlack.name, this.moves.getMovesInString());
         }
         catch (java.io.IOException exc)
         {
@@ -141,36 +119,25 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     }*/
     static public void loadGame(File file)
     {
-        FileReader fileR = null;
+        GameFileService.GameRecord record;
         try
         {
-            fileR = new FileReader(file);
+            record = GameFileService.load(file);
         }
         catch (java.io.IOException exc)
         {
             System.out.println("Something wrong reading file: " + exc);
             return;
         }
-        BufferedReader br = new BufferedReader(fileR);
-        String tempStr = new String();
-        String blackName, whiteName;
-        try
-        {
-            tempStr = getLineWithVar(br, new String("[White"));
-            whiteName = getValue(tempStr);
-            tempStr = getLineWithVar(br, new String("[Black"));
-            blackName = getValue(tempStr);
-            tempStr = getLineWithVar(br, new String("1."));
-        }
         catch (ReadGameError err)
         {
             System.out.println("Error reading file: " + err);
             return;
         }
-        Game newGUI = JChessApp.jcv.addNewTab(whiteName + " vs. " + blackName);
+        Game newGUI = JChessApp.jcv.addNewTab(record.whiteName + " vs. " + record.blackName);
         Settings locSetts = newGUI.settings;
-        locSetts.playerBlack.name = blackName;
-        locSetts.playerWhite.name = whiteName;
+        locSetts.playerBlack.name = record.blackName;
+        locSetts.playerWhite.name = record.whiteName;
         locSetts.playerBlack.setType(Player.playerTypes.localUser);
         locSetts.playerWhite.setType(Player.playerTypes.localUser);
         locSetts.gameMode = Settings.gameModes.loadGame;
@@ -178,7 +145,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
         newGUI.newGame();
         newGUI.blockedChessboard = true;
-        newGUI.moves.setMoves(tempStr);
+        newGUI.moves.setMoves(record.moves);
         newGUI.blockedChessboard = false;
         newGUI.chessboard.repaint();
         //newGUI.chessboard.draw();
@@ -192,26 +159,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     static public String getLineWithVar(BufferedReader br, String srcStr) throws ReadGameError
     {
-        String str = new String();
-        while (true)
-        {
-            try
-            {
-                str = br.readLine();
-            }
-            catch (java.io.IOException exc)
-            {
-                System.out.println("Something wrong reading file: " + exc);
-            }
-            if (str == null)
-            {
-                throw new ReadGameError();
-            }
-            if (str.startsWith(srcStr))
-            {
-                return str;
-            }
-        }
+        return GameFileService.getLineWithVar(br, srcStr);
     }
 
     /** Method to get value from loaded txt line
@@ -221,25 +169,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     static public String getValue(String line) throws ReadGameError
     {
-        //System.out.println("getValue called with: "+line);
-        int from = line.indexOf("\"");
-        int to = line.lastIndexOf("\"");
-        int size = line.length() - 1;
-        String result = new String();
-        if (to < from || from > size || to > size || to < 0 || from < 0)
-        {
-            throw new ReadGameError();
-        }
-        try
-        {
-            result = line.substring(from + 1, to);
-        }
-        catch (java.lang.StringIndexOutOfBoundsException exc)
-        {
-            System.out.println("error getting value: " + exc);
-            return "none";
-        }
-        return result;
+        return GameFileService.getValue(line);
     }
 
     /** Method to Start new game
