@@ -260,6 +260,141 @@ public class Chessboard extends JPanel
         return this.squares[(int) square_x - 1][(int) square_y - 1];
     }
 
+    /** Returns the square at board indices 0 through 7, or null outside the board. */
+    public Square getSquareAt(int x, int y)
+    {
+        if (x < top || x > bottom || y < top || y > bottom)
+        {
+            return null;
+        }
+        return this.squares[x][y];
+    }
+
+    /** Returns whether an in-bounds square is unoccupied. */
+    public boolean isEmpty(int x, int y)
+    {
+        Square square = getSquareAt(x, y);
+        return square != null && square.piece == null;
+    }
+
+    /** Returns whether the square is empty or holds an opposing piece other than a king. */
+    public boolean canOccupy(int x, int y, Player player)
+    {
+        if (player == null)
+        {
+            throw new IllegalArgumentException("Player is required");
+        }
+        Square square = getSquareAt(x, y);
+        if (square == null)
+        {
+            return false;
+        }
+        Piece piece = square.piece;
+        return piece == null || (piece.player != player && !"King".equals(piece.name));
+    }
+
+    /** Returns whether an in-bounds square holds a piece owned by a different player. */
+    public boolean hasOpposingPiece(int x, int y, Player player)
+    {
+        if (player == null)
+        {
+            throw new IllegalArgumentException("Player is required");
+        }
+        Square square = getSquareAt(x, y);
+        return square != null && square.piece != null && square.piece.player != player;
+    }
+
+    /**
+     * Tests the moving piece's king after a temporary non-king move.
+     * The caller supplies the move geometry. Invalid squares, sources and destinations return false.
+     */
+    public boolean isKingSafeAfterMove(Square from, Square to)
+    {
+        if (!isBoardSquare(from) || !isBoardSquare(to) || from == to)
+        {
+            return false;
+        }
+        Piece movingPiece = from.piece;
+        if (movingPiece == null || movingPiece instanceof King
+                || !canOccupy(to.pozX, to.pozY, movingPiece.player))
+        {
+            return false;
+        }
+
+        King king = getPlacedKing(movingPiece.player.color);
+        Piece destinationPiece = to.piece;
+        try
+        {
+            // The legacy safety check only changes square occupants during the probe.
+            to.piece = movingPiece;
+            from.piece = null;
+            return !king.isChecked();
+        }
+        finally
+        {
+            from.piece = movingPiece;
+            to.piece = destinationPiece;
+        }
+    }
+
+    /** Returns whether the placed king of the requested colour is in check. */
+    public boolean isKingInCheck(Player.colors color)
+    {
+        return getPlacedKing(color).isChecked();
+    }
+
+    /** Returns 0 for a side with a legal move, 1 for checkmate, or 2 for stalemate. */
+    public int getKingStatus(Player.colors color)
+    {
+        King king = getPlacedKing(color);
+        Piece[][] occupants = new Piece[bottom + 1][bottom + 1];
+        for (int x = top; x <= bottom; x++)
+        {
+            for (int y = top; y <= bottom; y++)
+            {
+                occupants[x][y] = this.squares[x][y].piece;
+            }
+        }
+        try
+        {
+            return king.isCheckmatedOrStalemated();
+        }
+        finally
+        {
+            // Legacy move generation can leave a temporary move in place if it throws.
+            for (int x = top; x <= bottom; x++)
+            {
+                for (int y = top; y <= bottom; y++)
+                {
+                    this.squares[x][y].piece = occupants[x][y];
+                }
+            }
+        }
+    }
+
+    private boolean isBoardSquare(Square square)
+    {
+        return square != null && getSquareAt(square.pozX, square.pozY) == square;
+    }
+
+    private boolean isKingPlaced(King king)
+    {
+        return king != null && isBoardSquare(king.square) && king.square.piece == king;
+    }
+
+    private King getPlacedKing(Player.colors color)
+    {
+        if (color == null)
+        {
+            throw new IllegalArgumentException("King colour is required");
+        }
+        if (!isKingPlaced(this.kingWhite) || !isKingPlaced(this.kingBlack))
+        {
+            throw new IllegalStateException("Both kings must be on the board");
+        }
+        return color == Player.colors.white ? this.kingWhite : this.kingBlack;
+    }
+
     /** Method selecting piece in chessboard
      * @param  sq square to select (when clicked))
      */
