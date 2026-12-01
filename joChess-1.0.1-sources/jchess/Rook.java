@@ -30,14 +30,14 @@ import java.awt.Image;
  * Class to represent a chess pawn rook
  * Rook can move:
  *       |_|_|_|X|_|_|_|_|7
-|_|_|_|X|_|_|_|_|6
-|_|_|_|X|_|_|_|_|5
-|_|_|_|X|_|_|_|_|4
-|X|X|X|B|X|X|X|X|3
-|_|_|_|X|_|_|_|_|2
-|_|_|_|X|_|_|_|_|1
-|_|_|_|X|_|_|_|_|0
-0 1 2 3 4 5 6 7
+ |_|_|_|X|_|_|_|_|6
+ |_|_|_|X|_|_|_|_|5
+ |_|_|_|X|_|_|_|_|4
+ |X|X|X|B|X|X|X|X|3
+ |_|_|_|X|_|_|_|_|2
+ |_|_|_|X|_|_|_|_|1
+ |_|_|_|X|_|_|_|_|0
+ 0 1 2 3 4 5 6 7
  *
  */
 public class Rook extends Piece
@@ -78,144 +78,51 @@ public class Rook extends Piece
     public ArrayList allMoves()
     {
         ArrayList list = new ArrayList();
-
         for (int i = this.square.pozY + 1; i <= 7; ++i)
         {//up
-
-            if (this.checkPiece(this.square.pozX, i))
-            {//if on this sqhuare isn't piece
-
-                if (this.player.color == Player.colors.white)
-                {//white
-
-                    if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[this.square.pozX][i]))
-                    {
-                        list.add(chessboard.squares[this.square.pozX][i]);
-                    }
-                }
-                else
-                {//or black
-
-                    if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[this.square.pozX][i]))
-                    {
-                        list.add(chessboard.squares[this.square.pozX][i]);
-                    }
-                }
-
-                if (this.otherOwner(this.square.pozX, i))
-                {
-                    break;
-                }
-            }
-            else
+            if (!this.tryStep(list, this.square.pozX, i))
             {
-                break;//we've to break becouse we cannot go beside other piece!!
+                break;
             }
-
         }
-
         for (int i = this.square.pozY - 1; i >= 0; --i)
         {//down
-
-            if (this.checkPiece(this.square.pozX, i))
-            {//if on this sqhuare isn't piece
-
-                if (this.player.color == Player.colors.white)
-                {//white
-
-                    if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[this.square.pozX][i]))
-                    {
-                        list.add(chessboard.squares[this.square.pozX][i]);
-                    }
-                }
-                else
-                {//or black
-
-                    if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[this.square.pozX][i]))
-                    {
-                        list.add(chessboard.squares[this.square.pozX][i]);
-                    }
-                }
-
-                if (this.otherOwner(this.square.pozX, i))
-                {
-                    break;
-                }
-            }
-            else
+            if (!this.tryStep(list, this.square.pozX, i))
             {
-                break;//we've to break becouse we cannot go beside other piece!!
+                break;
             }
         }
-
         for (int i = this.square.pozX - 1; i >= 0; --i)
         {//left
-
-            if (this.checkPiece(i, this.square.pozY))
-            {//if on this sqhuare isn't piece
-
-                if (this.player.color == Player.colors.white)
-                {//white
-
-                    if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[i][this.square.pozY]))
-                    {
-                        list.add(chessboard.squares[i][this.square.pozY]);
-                    }
-                }
-                else
-                {//or black
-
-                    if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[i][this.square.pozY]))
-                    {
-                        list.add(chessboard.squares[i][this.square.pozY]);
-                    }
-                }
-
-                if (this.otherOwner(i, this.square.pozY))
-                {
-                    break;
-                }
-            }
-            else
+            if (!this.tryStep(list, i, this.square.pozY))
             {
-                break;//we've to break becouse we cannot go beside other piece!!
+                break;
             }
         }
-
         for (int i = this.square.pozX + 1; i <= 7; ++i)
         {//right
-
-            if (this.checkPiece(i, this.square.pozY))
-            {//if on this sqhuare isn't piece
-
-                if (this.player.color == Player.colors.white)
-                {//white
-
-                    if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[i][this.square.pozY]))
-                    {
-                        list.add(chessboard.squares[i][this.square.pozY]);
-                    }
-                }
-                else
-                {//or black
-
-                    if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[i][this.square.pozY]))
-                    {
-                        list.add(chessboard.squares[i][this.square.pozY]);
-                    }
-                }
-
-                if (this.otherOwner(i, this.square.pozY))
-                {
-                    break;
-                }
-            }
-            else
+            if (!this.tryStep(list, i, this.square.pozY))
             {
-                break;//we've to break becouse we cannot go beside other piece!!
+                break;
             }
         }
-
         return list;
     }
+
+    /** One step of the rook along a line
+     * @param list the moves found so far
+     * @param x x position of the square to try
+     * @param y y position of the square to try
+     * @return true if the rook may look further along this line, false if it must stop here
+     */
+    private boolean tryStep(ArrayList list, int x, int y)
+    {
+        if (!this.checkPiece(x, y))
+        {
+            return false; //we've to stop because we cannot go beside own piece (or over a king)
+        }
+        this.addIfKingSafe(list, x, y);
+        return !this.otherOwner(x, y); //stop after taking another player's piece
+    }
 }
+
