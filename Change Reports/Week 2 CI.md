@@ -1,0 +1,5 @@
+- Better understanding of Composition (HAS A) over Inheritance (IS A)
+- Implement a Runner system.
+- Build-server with executable JAR
+- Familiarizing with debugger and IDE.
+- Three Person Chess Design choices.
