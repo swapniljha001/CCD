@@ -52,7 +52,7 @@ public class PawnPromotionWindow extends JDialog implements ActionListener, Prom
         this.setMaximumSize(new Dimension(520, 130));
         this.setResizable(false);
         this.setLayout(new GridLayout(1, 4));
-        //this.setDefaultCloseOperation(EXIT_ON_CLOSE);
+        this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
         this.gbl = new GridBagLayout();
         this.gbc = new GridBagConstraints();
