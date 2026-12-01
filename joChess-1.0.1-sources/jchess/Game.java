@@ -191,9 +191,9 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         // Game activeGame = JChessApp.jcv.getActiveTabGame();
         // if( activeGame != null && JChessApp.jcv.getNumberOfOpenedTabs() == 0 )
         // {
-            // activeGame.chessboard.resizeChessboard(activeGame.chessboard.get_height(false));
-            // activeGame.chessboard.repaint();
-            // activeGame.repaint();
+        // activeGame.chessboard.resizeChessboard(activeGame.chessboard.get_height(false));
+        // activeGame.chessboard.repaint();
+        // activeGame.repaint();
         // }
         // chessboard.repaint();
         // this.repaint();
@@ -206,7 +206,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     }
 
     /** Method to end game
-     *  @param message what to show player(s) at end of the game (for example "draw", "black wins" etc.)
+     *  @param massage what to show player(s) at end of the game (for example "draw", "black wins" etc.)
      */
     public void endGame(String massage)
     {
@@ -267,12 +267,12 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      * */
     public boolean simulateMove(int beginX, int beginY, int endX, int endY)
     {
-        try 
+        try
         {
-            chessboard.select(chessboard.squares[beginX][beginY]);
-            if (chessboard.activeSquare.piece.allMoves().indexOf(chessboard.squares[endX][endY]) != -1) //move
+            chessboard.select(chessboard.getSquareAt(beginX, beginY));
+            if (chessboard.activeSquare.piece.allMoves().indexOf(chessboard.getSquareAt(endX, endY)) != -1) //move
             {
-                chessboard.move(chessboard.squares[beginX][beginY], chessboard.squares[endX][endY]);
+                chessboard.move(chessboard.getSquareAt(beginX, beginY), chessboard.getSquareAt(endX, endY));
             }
             else
             {
@@ -283,13 +283,13 @@ public class Game extends JPanel implements MouseListener, ComponentListener
             nextMove();
 
             return true;
-            
-        } 
-        catch(StringIndexOutOfBoundsException exc) 
+
+        }
+        catch(StringIndexOutOfBoundsException exc)
         {
             return false;
-        }    
-        catch(ArrayIndexOutOfBoundsException exc) 
+        }
+        catch(ArrayIndexOutOfBoundsException exc)
         {
             return false;
         }
@@ -307,11 +307,11 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     public void mouseClicked(MouseEvent arg0)
     {
     }
-    
+
     public boolean undo()
     {
         boolean status = false;
-        
+
         if( this.settings.gameType == Settings.gameTypes.local )
         {
             status = chessboard.undo();
@@ -331,11 +331,11 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         }
         return status;
     }
-    
+
     public boolean rewindToBegin()
     {
         boolean result = false;
-        
+
         if( this.settings.gameType == Settings.gameTypes.local )
         {
             while( chessboard.undo() )
@@ -347,14 +347,14 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             throw new UnsupportedOperationException( Settings.lang("operation_supported_only_in_local_game") );
         }
-        
+
         return result;
     }
-    
+
     public boolean rewindToEnd() throws UnsupportedOperationException
     {
         boolean result = false;
-        
+
         if( this.settings.gameType == Settings.gameTypes.local )
         {
             while( chessboard.redo() )
@@ -366,10 +366,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             throw new UnsupportedOperationException( Settings.lang("operation_supported_only_in_local_game") );
         }
-        
+
         return result;
     }
-    
+
     public boolean redo()
     {
         boolean status = chessboard.redo();
@@ -390,8 +390,8 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         }
         return status;
     }
-    
-    
+
+
 
     public void mousePressed(MouseEvent event)
     {
@@ -408,7 +408,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
             if (!blockedChessboard)
             {
-                try 
+                try
                 {
                     int x = event.getX();//get X position of mouse
                     int y = event.getY();//get Y position of mouse
@@ -448,28 +448,28 @@ public class Game extends JPanel implements MouseListener, ComponentListener
                         this.nextMove();
 
                         //checkmate or stalemate
-                        King king;
+                        Player.colors sideToMove;
                         if (this.activePlayer == settings.playerWhite)
                         {
-                            king = chessboard.kingWhite;
+                            sideToMove = Player.colors.white;
                         }
                         else
                         {
-                            king = chessboard.kingBlack;
+                            sideToMove = Player.colors.black;
                         }
 
-                        switch (king.isCheckmatedOrStalemated())
+                        switch (chessboard.getKingStatus(sideToMove))
                         {
                             case 1:
-                                this.endGame("Checkmate! " + king.player.color.toString() + " player lose!");
+                                this.endGame("Checkmate! " + sideToMove.toString() + " player lose!");
                                 break;
                             case 2:
                                 this.endGame("Stalemate! Draw!");
                                 break;
                         }
                     }
-                    
-                } 
+
+                }
                 catch(NullPointerException exc)
                 {
                     System.err.println(exc.getMessage());
@@ -509,7 +509,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         if (this.chat != null)
         {
             this.chat.setLocation(new Point(0, chess_height + 5));
-            this.chat.setSize(new Dimension(chess_height, this.getHeight() - (chess_height + 5))); 
+            this.chat.setSize(new Dimension(chess_height, this.getHeight() - (chess_height + 5)));
         }
     }
 

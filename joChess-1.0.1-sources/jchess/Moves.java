@@ -34,7 +34,6 @@ import javax.swing.JOptionPane;
  * that the moves taken by player are correct.
  * All moves which was taken by current player are saving as List of Strings
  * The history of moves is printing in a table
- * @param game The current game
  */
 public class Moves extends AbstractTableModel
 {
@@ -43,9 +42,9 @@ public class Moves extends AbstractTableModel
     private int columnsNum = 3;
     private int rowsNum = 0;
     private String[] names = new String[]
-    {
-        Settings.lang("white"), Settings.lang("black")
-    };
+            {
+                    Settings.lang("white"), Settings.lang("black")
+            };
     private MyDefaultTableModel tableModel;
     private JScrollPane scrollPane;
     private JTable table;
@@ -173,7 +172,7 @@ public class Moves extends AbstractTableModel
     {
         boolean wasCastling = castlingMove != castling.none;
         String locMove = new String(begin.piece.symbol);
-        
+
         if( game.settings.upsideDown )
         {
             locMove += Character.toString((char) ( ( Chessboard.bottom - begin.pozX) + 97));//add letter of Square from which move was made
@@ -184,7 +183,7 @@ public class Moves extends AbstractTableModel
             locMove += Character.toString((char) (begin.pozX + 97));//add letter of Square from which move was made
             locMove += Integer.toString(8 - begin.pozY);//add number of Square from which move was made
         }
-        
+
         if (end.piece != null)
         {
             locMove += "x";//take down opponent piece
@@ -193,7 +192,7 @@ public class Moves extends AbstractTableModel
         {
             locMove += "-";//normal move
         }
-        
+
         if ( game.settings.upsideDown )
         {
             locMove += Character.toString((char) (( Chessboard.bottom - end.pozX) +  97));//add letter of Square to which move was made
@@ -204,18 +203,17 @@ public class Moves extends AbstractTableModel
             locMove += Character.toString((char) (end.pozX + 97));//add letter of Square to which move was made
             locMove += Integer.toString(8 - end.pozY);//add number of Square to which move was made
         }
-        
+
         if (begin.piece.symbol.equals("") && begin.pozX - end.pozX != 0 && end.piece == null)
         {
             locMove += "(e.p)";//pawn take down opponent en passant
             wasEnPassant = true;
         }
-        if ((!this.enterBlack && this.game.chessboard.kingBlack.isChecked())
-                || (this.enterBlack && this.game.chessboard.kingWhite.isChecked()))
+        Player.colors sideInCheck = this.enterBlack ? Player.colors.white : Player.colors.black;
+        if (this.game.chessboard.isKingInCheck(sideInCheck))
         {//if checked
 
-            if ((!this.enterBlack && this.game.chessboard.kingBlack.isCheckmatedOrStalemated() == 1)
-                    || (this.enterBlack && this.game.chessboard.kingWhite.isCheckmatedOrStalemated() == 1))
+            if (this.game.chessboard.getKingStatus(sideInCheck) == 1)
             {//check if checkmated
                 locMove += "#";//check mate
             }
@@ -260,6 +258,18 @@ public class Moves extends AbstractTableModel
         return this.move;
     }
 
+    /** Gives the notation of the most recent move, for example "e2-e4".
+     * @return the last notation string, or an empty string if no move has been written yet
+     */
+    public String getLastMoveNotation()
+    {
+        if (this.move.isEmpty())
+        {
+            return "";
+        }
+        return this.move.get(this.move.size() - 1);
+    }
+
     public synchronized Move getLastMoveFromHistory()
     {
         try
@@ -272,7 +282,7 @@ public class Moves extends AbstractTableModel
             return null;
         }
     }
-    
+
     public synchronized Move getNextMoveFromHistory()
     {
         try
@@ -284,7 +294,7 @@ public class Moves extends AbstractTableModel
         {
             return null;
         }
-        
+
     }
 
     public synchronized Move undo()
@@ -382,7 +392,7 @@ public class Moves extends AbstractTableModel
                 return false;
             }
             sign = move.charAt(from + 1);
-                        if (sign < 49 || sign > 56) //if lower than '1' or higher than '8'
+            if (sign < 49 || sign > 56) //if lower than '1' or higher than '8'
             {
                 return false;
             }
@@ -499,44 +509,44 @@ public class Moves extends AbstractTableModel
         for (String locMove : tempArray)
         {
             if (locMove.equals("O-O-O") || locMove.equals("O-O")) //if castling
-            { 
+            {
                 int[] values = new int[4];
                 if (locMove.equals("O-O-O"))
                 {
                     if (this.game.getActivePlayer().color == Player.colors.black) //if black turn
-                    { 
+                    {
                         values = new int[]
-                        {
-                            4, 0, 2, 0
-                        };//move value for castling (King move)
+                                {
+                                        4, 0, 2, 0
+                                };//move value for castling (King move)
                     }
                     else
                     {
                         values = new int[]
-                        {
-                            4, 7, 2, 7
-                        };//move value for castling (King move)
+                                {
+                                        4, 7, 2, 7
+                                };//move value for castling (King move)
                     }
                 }
                 else if (locMove.equals("O-O")) //if short castling
-                { 
+                {
                     if (this.game.getActivePlayer().color == Player.colors.black) //if black turn
                     {
                         values = new int[]
-                        {
-                            4, 0, 6, 0
-                        };//move value for castling (King move)
+                                {
+                                        4, 0, 6, 0
+                                };//move value for castling (King move)
                     }
                     else
                     {
                         values = new int[]
-                        {
-                            4, 7, 6, 7
-                        };//move value for castling (King move)
+                                {
+                                        4, 7, 6, 7
+                                };//move value for castling (King move)
                     }
                 }
                 canMove = this.game.simulateMove(values[0], values[1], values[2], values[3]);
-                
+
                 if (!canMove) //if move is illegal
                 {
                     JOptionPane.showMessageDialog(this.game, Settings.lang("illegal_move_on") + locMove);
@@ -553,13 +563,13 @@ public class Moves extends AbstractTableModel
             int xFrom = 9; //set to higher value than chessboard has fields, to cause error if piece won't be found
             int yFrom = 9;
             int xTo = 9;
-            int yTo = 9; 
+            int yTo = 9;
             boolean pieceFound = false;
             if(locMove.length() <= 3)
             {
                 Square[][] squares = this.game.chessboard.squares;
                 xTo = locMove.charAt(from) - 97;//from ASCII
-                yTo = Chessboard.bottom - (locMove.charAt(from + 1) - 49);//from ASCII    
+                yTo = Chessboard.bottom - (locMove.charAt(from + 1) - 49);//from ASCII
                 for(int i=0; i<squares.length && !pieceFound; i++)
                 {
                     for(int j=0; j<squares[i].length && !pieceFound; j++)

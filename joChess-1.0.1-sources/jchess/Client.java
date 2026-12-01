@@ -57,7 +57,7 @@ public class Client implements Runnable
         this.port = port;
     }
 
-    /* Method responsible for joining to the server on 
+    /* Method responsible for joining to the server on
      * witch the game was created
      */
     boolean join(int tableID, boolean asPlayer, String nick, String password) throws Error //join to server
@@ -174,19 +174,19 @@ public class Client implements Runnable
                 else if(in.equals("#undoAsk") && !this.isObserver)
                 {
                     int result = JOptionPane.showConfirmDialog(
-                        null, 
-                        Settings.lang("your_oponent_plase_to_undo_move_do_you_agree"), 
-                        Settings.lang("confirm_undo_move"), 
-                        JOptionPane.YES_NO_OPTION
+                            null,
+                            Settings.lang("your_oponent_plase_to_undo_move_do_you_agree"),
+                            Settings.lang("confirm_undo_move"),
+                            JOptionPane.YES_NO_OPTION
                     );
-                    
+
                     if( result == JOptionPane.YES_OPTION )
                     {
                         game.chessboard.undo();
                         game.switchActive();
                         this.sendUndoAnswerPositive();
                     }
-                    else 
+                    else
                     {
                         this.sendUndoAnswerNegative();
                     }
@@ -194,7 +194,7 @@ public class Client implements Runnable
                 else if(in.equals("#undoAnswerPositive") && ( this.wait4undoAnswer || this.isObserver ) )
                 {
                     this.wait4undoAnswer = false;
-                    String lastMove = game.moves.getMoves().get( game.moves.getMoves().size() -1 );
+                    String lastMove = game.moves.getLastMoveNotation();
                     game.chat.addMessage("** "+Settings.lang("permision_ok_4_undo_move")+": "+lastMove+"**");
                     game.chessboard.undo();
                 }
@@ -221,7 +221,7 @@ public class Client implements Runnable
             System.out.println("Client: " + str);
         }
     }
-    
+
     /* Method responsible for sending the move witch was taken by a player
      */
     public void sendMove(int beginX, int beginY, int endX, int endY) //sending new move to server
@@ -241,7 +241,7 @@ public class Client implements Runnable
             Logger.getLogger(Client.class.getName()).log(Level.SEVERE, null, ex);
         }
     }
-    
+
     public void sendUndoAsk()
     {
         print("sendUndoAsk");
@@ -256,7 +256,7 @@ public class Client implements Runnable
             Logger.getLogger(Client.class.getName()).log(Level.SEVERE, null, exc);
         }
     }
-    
+
     public void sendUndoAnswerPositive()
     {
         try
@@ -267,9 +267,9 @@ public class Client implements Runnable
         catch(IOException exc)
         {
             Logger.getLogger(Client.class.getName()).log(Level.SEVERE, null, exc);
-        }        
+        }
     }
-    
+
     public void sendUndoAnswerNegative()
     {
         try
@@ -280,9 +280,9 @@ public class Client implements Runnable
         catch(IOException exc)
         {
             Logger.getLogger(Client.class.getName()).log(Level.SEVERE, null, exc);
-        }        
-    }    
-    
+        }
+    }
+
     /* Method responsible for sending to the server informations about
      * moves of a player
      */
