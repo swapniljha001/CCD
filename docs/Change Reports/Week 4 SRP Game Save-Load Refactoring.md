@@ -23,9 +23,14 @@ Those are related to saving a game, but they are separate concerns:
 The refactor separates the second responsibility without changing how callers
 start saving or loading a game.
 
+### Branch
+
+The work was implemented on branch `SJ_S2_SingleResponsibilityPrinciple`.
+
+
 ## 2. The new class: `GameFileService`
 
-See [`GameFileService.java`](../joChess-1.0.1-sources/jchess/GameFileService.java).
+See [`GameFileService.java`](../../joChess-1.0.1-sources/jchess/GameFileService.java).
 It is a small, package-private helper dedicated to reading and writing the
 game's saved-file format.
 
@@ -77,7 +82,7 @@ expected saved-game data.
 
 ## 3. What remains in `Game`
 
-See [`Game.java`](../joChess-1.0.1-sources/jchess/Game.java).
+See [`Game.java`](../../joChess-1.0.1-sources/jchess/Game.java).
 
 ### Saving flow
 
@@ -125,7 +130,7 @@ when a user saves or loads.
 
 ## 5. Tests
 
-See [`GameFileServiceTest.java`](../tests/jchess/GameFileServiceTest.java). It
+See [`GameFileServiceTest.java`](../../tests/jchess/GameFileServiceTest.java). It
 contains five JUnit tests.
 
 ### Unit tests
@@ -175,9 +180,7 @@ The Maven configuration was updated to:
 ### `.gitignore`
 
 `test-output/` is ignored so generated build files do not appear as source
-changes. `Change Reports/` is also ignored as requested. The Markdown report
-will remain in your local working copy, but Git will not include it in a
-commit unless the ignore rule is changed or the file is explicitly force-added.
+changes.
 
 ### `.gitattributes`
 
@@ -188,12 +191,12 @@ avoiding line-ending conversion for binary files.
 
 ## 7. Files to explore
 
-- [`Game.java`](../joChess-1.0.1-sources/jchess/Game.java) — game and UI
+- [`Game.java`](../../joChess-1.0.1-sources/jchess/Game.java) — game and UI
   coordination, including the save/load entry points.
-- [`GameFileService.java`](../joChess-1.0.1-sources/jchess/GameFileService.java)
+- [`GameFileService.java`](../../joChess-1.0.1-sources/jchess/GameFileService.java)
   — saved-file reading, writing, parsing, and returned data.
-- [`GameFileServiceTest.java`](../tests/jchess/GameFileServiceTest.java) —
+- [`GameFileServiceTest.java`](../../tests/jchess/GameFileServiceTest.java) —
   focused tests for the extracted responsibility.
-- [`pom.xml`](../pom.xml) — Java build and test configuration.
-- [`.gitignore`](../.gitignore) and [`.gitattributes`](../.gitattributes) —
+- [`pom.xml`](../../pom.xml) — Java build and test configuration.
+- [`.gitignore`](../../.gitignore) and [`.gitattributes`](../../.gitattributes) —
   generated-output exclusions and line-ending policy.

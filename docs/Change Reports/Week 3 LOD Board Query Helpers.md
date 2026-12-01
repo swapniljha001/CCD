@@ -26,7 +26,7 @@ The work was implemented on branch `1_PM_S1_lod_board_helpers`.
 
 ## 3. Board-level query helpers
 
-The same [`Chessboard.java`](../joChess-1.0.1-sources/jchess/Chessboard.java)
+The same [`Chessboard.java`](../../joChess-1.0.1-sources/jchess/Chessboard.java)
 now provides board-level operations near the square-access methods.
 
 ### `getSquareAt(int x, int y)`
@@ -126,9 +126,9 @@ does not directly automate every board-helper path. Suggested tests include:
 
 ## 7. Files to explore
 
-- [`Chessboard.java`](../joChess-1.0.1-sources/jchess/Chessboard.java) -
+- [`Chessboard.java`](../../joChess-1.0.1-sources/jchess/Chessboard.java) -
   owns board bounds checks and chess-domain square queries.
-- [`Square.java`](../joChess-1.0.1-sources/jchess/Square.java) -
+- [`Square.java`](../../joChess-1.0.1-sources/jchess/Square.java) -
   owns square content and square position.
-- [`Piece.java`](../joChess-1.0.1-sources/jchess/Piece.java) -
+- [`Piece.java`](../../joChess-1.0.1-sources/jchess/Piece.java) -
   provides piece and owner information used by board queries.

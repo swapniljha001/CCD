@@ -42,7 +42,7 @@ responsible for both choosing recipients and constructing protocol payloads.
 
 ### The new `SClient` operations
 
-See [`SClient.java`](../joChess-1.0.1-sources/jchess/server/SClient.java).
+See [`SClient.java`](../../joChess-1.0.1-sources/jchess/server/SClient.java).
 The connection now owns the wire format for messages sent through that
 connection.
 
@@ -65,7 +65,7 @@ multiple moves as a replay sequence. Writing and flushing remain inside
 
 ### What changed in `Table`
 
-See [`Table.java`](../joChess-1.0.1-sources/jchess/server/Table.java).
+See [`Table.java`](../../joChess-1.0.1-sources/jchess/server/Table.java).
 `Table` no longer writes protocol values through `SClient.output`.
 
 Instead, it calls operations such as:
@@ -131,7 +131,7 @@ not directly automate every network stream path. New tests should be added for:
 
 ## 5. Files to explore
 
-- [`SClient.java`](../joChess-1.0.1-sources/jchess/server/SClient.java) -
+- [`SClient.java`](../../joChess-1.0.1-sources/jchess/server/SClient.java) -
   owns connection stream writing and protocol payload formatting.
-- [`Table.java`](../joChess-1.0.1-sources/jchess/server/Table.java) -
+- [`Table.java`](../../joChess-1.0.1-sources/jchess/server/Table.java) -
   selects recipients and delegates message sending to `SClient`.
