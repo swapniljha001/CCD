@@ -459,7 +459,8 @@ public class Chessboard extends JPanel
                         color = "B";
                     }
 
-                    String newPiece = JChessApp.jcv.showPawnPromotionBox(color); //return name of new piece
+                    String newPiece = PromotionPolicy.requireValidChoice(
+                            JChessApp.jcv.showPawnPromotionBox(color));
 
                     if (newPiece.equals("Queen")) // transform pawn to queen
                     {
