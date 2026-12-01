@@ -76,10 +76,11 @@ public class Chessboard extends JPanel
     public Pawn twoSquareMovedPawn = null;
     public Pawn twoSquareMovedPawn2 = null;
     private Moves moves_history;
+    private BoardSetup boardSetup = null; //null = normal two-player setup
 
     /** Chessboard class constructor
      * @param settings reference to Settings class object for this chessboard
-     * @param moves_history reference to Moves class object for this chessboard 
+     * @param moves_history reference to Moves class object for this chessboard
      */
     public Chessboard(Settings settings, Moves moves_history)
     {
@@ -121,7 +122,7 @@ public class Chessboard extends JPanel
                 this.setPieces4NewGame(false, plWhite, plBlack);
             }
 
-        } 
+        }
         else //if loadedGame
         {
             return;
@@ -134,86 +135,68 @@ public class Chessboard extends JPanel
      */
     private void setPieces4NewGame(boolean upsideDown, Player plWhite, Player plBlack)
     {
-
-        /* WHITE PIECES */
-        Player player = plBlack;
-        Player player1 = plWhite;
+        Player top = plBlack; //the player whose pieces start on rows 0 and 1
+        Player bottom = plWhite;
         if (upsideDown) //if white on Top
-        { 
-            player = plWhite;
-            player1 = plBlack;
+        {
+            top = plWhite;
+            bottom = plBlack;
         }
-        this.setFigures4NewGame(0, player, upsideDown);
-        this.setPawns4NewGame(1, player);
-        this.setFigures4NewGame(7, player1, upsideDown);
-        this.setPawns4NewGame(6, player1);
+        top.goDown = true;
+
+        BoardSetup setup = this.boardSetup;
+        if (setup == null) //normal two-player setup is the default
+        {
+            setup = BoardSetup.standard(upsideDown);
+        }
+        for (BoardSetup.Placement p : setup.getPlacements())
+        {
+            Player owner = (p.side == BoardSetup.Side.TOP) ? top : bottom;
+            Piece piece = this.createPiece(p.type, owner);
+            this.squares[p.x][p.y].setPiece(piece);
+            if (p.type == BoardSetup.Type.KING)
+            {
+                if (owner.color == Player.colors.white)
+                {
+                    kingWhite = (King) piece;
+                }
+                else
+                {
+                    kingBlack = (King) piece;
+                }
+            }
+        }
     }/*--endOf-setPieces(boolean upsideDown)--*/
 
-
-    /**  method set Figures in row (and set Queen and King to right position)
-     *  @param i row where to set figures (Rook, Knight etc.)
-     *  @param player which is owner of pawns
-     *  @param upsideDown if true white pieces will be on top of chessboard
-     * */
-    private void setFigures4NewGame(int i, Player player, boolean upsideDown)
+    /** Lets a test use a small setup instead of the normal one (null = normal setup)
+     * @param setup the setup to use for the next new game
+     */
+    public void setBoardSetup(BoardSetup setup)
     {
-
-        if (i != 0 && i != 7)
-        {
-            System.out.println("error setting figures like rook etc.");
-            return;
-        }
-        else if (i == 0)
-        {
-            player.goDown = true;
-        }
-
-        this.squares[0][i].setPiece(new Rook(this, player));
-        this.squares[7][i].setPiece(new Rook(this, player));
-        this.squares[1][i].setPiece(new Knight(this, player));
-        this.squares[6][i].setPiece(new Knight(this, player));
-        this.squares[2][i].setPiece(new Bishop(this, player));
-        this.squares[5][i].setPiece(new Bishop(this, player));
-        if (upsideDown)
-        {
-            this.squares[4][i].setPiece(new Queen(this, player));
-            if (player.color == Player.colors.white)
-            {
-                this.squares[3][i].setPiece(kingWhite = new King(this, player));
-            }
-            else
-            {
-                this.squares[3][i].setPiece(kingBlack = new King(this, player));
-            }
-        }
-        else
-        {
-            this.squares[3][i].setPiece(new Queen(this, player));
-            if (player.color == Player.colors.white)
-            {
-                this.squares[4][i].setPiece(kingWhite = new King(this, player));
-            }
-            else
-            {
-                this.squares[4][i].setPiece(kingBlack = new King(this, player));
-            }
-        }
+        this.boardSetup = setup;
     }
 
-    /**  method set Pawns in row
-     *  @param i row where to set pawns
-     *  @param player player which is owner of pawns
-     * */
-    private void setPawns4NewGame(int i, Player player)
+    /** Builds one piece of the given type for a player
+     * @param type the kind of piece
+     * @param owner the player who owns it
+     * @return the new piece
+     */
+    private Piece createPiece(BoardSetup.Type type, Player owner)
     {
-        if (i != 1 && i != 6)
+        switch (type)
         {
-            System.out.println("error setting pawns etc.");
-            return;
-        }
-        for (int x = 0; x < 8; x++)
-        {
-            this.squares[x][i].setPiece(new Pawn(this, player));
+            case ROOK:
+                return new Rook(this, owner);
+            case KNIGHT:
+                return new Knight(this, owner);
+            case BISHOP:
+                return new Bishop(this, owner);
+            case QUEEN:
+                return new Queen(this, owner);
+            case KING:
+                return new King(this, owner);
+            default:
+                return new Pawn(this, owner);
         }
     }
 
@@ -223,7 +206,7 @@ public class Chessboard extends JPanel
      * @return reference to searched square
      */
     public Square getSquare(int x, int y)
-    { 
+    {
         if ((x > this.get_height()) || (y > this.get_widht())) //test if click is out of chessboard
         {
             System.out.println("click out of chessboard.");
@@ -422,12 +405,12 @@ public class Chessboard extends JPanel
         //this.draw();//redraw
         repaint();
     }/*--endOf-unselect--*/
-    
+
     public int get_widht()
     {
         return this.get_widht(false);
     }
-    
+
     public int get_height()
     {
         return this.get_height(false);
@@ -688,7 +671,7 @@ public class Chessboard extends JPanel
                 }
                 return true;
             }
-            
+
         }
         return false;
     }
@@ -798,10 +781,10 @@ public class Chessboard extends JPanel
             return false;
         }
     }
-    
+
     /**
      * Method to draw Chessboard and their elements (pieces etc.)
-     * @deprecated 
+     * @deprecated
      */
     void draw()
     {
@@ -859,9 +842,9 @@ public class Chessboard extends JPanel
         }//--endOf--drawPiecesOnSquares
         if ((this.active_x_square != 0) && (this.active_y_square != 0)) //if some square is active
         {
-            g2d.drawImage(sel_square, 
-                            ((this.active_x_square - 1) * (int) square_height) + topLeftPoint.x,
-                            ((this.active_y_square - 1) * (int) square_height) + topLeftPoint.y, null);//draw image of selected square
+            g2d.drawImage(sel_square,
+                    ((this.active_x_square - 1) * (int) square_height) + topLeftPoint.x,
+                    ((this.active_y_square - 1) * (int) square_height) + topLeftPoint.y, null);//draw image of selected square
             Square tmpSquare = this.squares[(int) (this.active_x_square - 1)][(int) (this.active_y_square - 1)];
             if (tmpSquare.piece != null)
             {
@@ -871,7 +854,7 @@ public class Chessboard extends JPanel
             for (Iterator it = moves.iterator(); moves != null && it.hasNext();)
             {
                 Square sq = (Square) it.next();
-                g2d.drawImage(able_square, 
+                g2d.drawImage(able_square,
                         (sq.pozX * (int) square_height) + topLeftPoint.x,
                         (sq.pozY * (int) square_height) + topLeftPoint.y, null);
             }
@@ -918,7 +901,7 @@ public class Chessboard extends JPanel
         int min_label_height = 20;
         int labelHeight = (int) Math.ceil(square_height / 4);
         labelHeight = (labelHeight < min_label_height) ? min_label_height : labelHeight;
-        int labelWidth =  (int) Math.ceil(square_height * 8 + (2 * labelHeight)); 
+        int labelWidth =  (int) Math.ceil(square_height * 8 + (2 * labelHeight));
         BufferedImage uDL = new BufferedImage(labelWidth + min_label_height, labelHeight, BufferedImage.TYPE_3BYTE_BGR);
         Graphics2D uDL2D = (Graphics2D) uDL.createGraphics();
         uDL2D.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -934,9 +917,9 @@ public class Chessboard extends JPanel
         }
 
         String[] letters =
-        {
-            "a", "b", "c", "d", "e", "f", "g", "h"
-        };
+                {
+                        "a", "b", "c", "d", "e", "f", "g", "h"
+                };
         if (!this.settings.upsideDown)
         {
             for (int i = 1; i <= letters.length; i++)
