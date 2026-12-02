@@ -23,12 +23,11 @@ Those are related to saving a game, but they are separate concerns:
 The refactor separates the second responsibility without changing how callers
 start saving or loading a game.
 
-### Branch
+## 2. Branch
 
 The work was implemented on branch `SJ_S2_SingleResponsibilityPrinciple`.
 
-
-## 2. The new class: `GameFileService`
+## 3. The new class: `GameFileService`
 
 See [`GameFileService.java`](../../joChess-1.0.1-sources/jchess/GameFileService.java).
 It is a small, package-private helper dedicated to reading and writing the
@@ -80,7 +79,7 @@ automatically.
 cannot be opened. `ReadGameError` represents a file that does not contain the
 expected saved-game data.
 
-## 3. What remains in `Game`
+## 4. What remains in `Game`
 
 See [`Game.java`](../../joChess-1.0.1-sources/jchess/Game.java).
 
@@ -117,7 +116,7 @@ The existing `Game.getLineWithVar(...)` and `Game.getValue(...)` methods remain
 as delegating methods. That preserves those method entry points while putting
 the implementation in the new service.
 
-## 4. How the refactor preserves behavior
+## 5. How the refactor preserves behavior
 
 - The saved file keeps the same headers and move-text layout.
 - The UI continues to call `Game.saveGame(...)` and `Game.loadGame(...)`.
@@ -128,7 +127,7 @@ the implementation in the new service.
 The key change is **who owns file-format work**, not what the application does
 when a user saves or loads.
 
-## 5. Tests
+## 6. Tests
 
 See [`GameFileServiceTest.java`](../../tests/jchess/GameFileServiceTest.java). It
 contains five JUnit tests.
@@ -163,7 +162,7 @@ The most recent run reported **5 tests, 0 failures, 0 errors, 0 skipped**.
 These tests verify the file service. They do not launch the Swing interface or
 automate the complete tab-creation and board-restoration workflow.
 
-## 6. Maven and Git setup
+## 7. Maven and Git setup
 
 ### `pom.xml`
 
@@ -189,7 +188,7 @@ text formats, including `.java`, `.md`, `.xml`, `.yml`, `.yaml`, `.txt`, and
 `.csv`. The general `text=auto` rule lets Git detect other text files while
 avoiding line-ending conversion for binary files.
 
-## 7. Files to explore
+## 8. Files to explore
 
 - [`Game.java`](../../joChess-1.0.1-sources/jchess/Game.java) — game and UI
   coordination, including the save/load entry points.

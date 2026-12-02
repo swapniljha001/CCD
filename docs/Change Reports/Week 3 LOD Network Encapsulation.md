@@ -15,12 +15,12 @@ Before this change, `Table` reached through `SClient` to use
 `ObjectOutputStream` directly for settings, moves, control messages, and chat
 messages.
 
-## 2. The network encapsulation refactor
-
-### Branch
+## 2. Branch
 
 The work was implemented on branch
 `4_MS_S1_lod_network_encapsulation`.
+
+## 3. The network encapsulation refactor
 
 ### Before the change
 
@@ -101,7 +101,7 @@ Table -> SClient.sendMove(...) / sendControl(...) / sendMessage(...)
 This makes `SClient` the owner of connection writing and limits `Table` to
 domain-level recipient and message decisions.
 
-## 3. What stayed unchanged
+## 4. What stayed unchanged
 
 The network LoD refactor does not change the application's visible behavior:
 
@@ -111,7 +111,7 @@ The network LoD refactor does not change the application's visible behavior:
 
 The network branch changes who owns protocol writing.
 
-## 4. Tests and verification
+## 5. Tests and verification
 
 No dedicated LoD unit tests were added in this commit. Verification
 should therefore include a focused source review and the existing Maven test
@@ -129,7 +129,7 @@ not directly automate every network stream path. New tests should be added for:
 1. `SClient` settings, move, control, and chat payload formats.
 2. Replay queueing and flushing.
 
-## 5. Files to explore
+## 6. Files to explore
 
 - [`SClient.java`](../../joChess-1.0.1-sources/jchess/server/SClient.java) -
   owns connection stream writing and protocol payload formatting.

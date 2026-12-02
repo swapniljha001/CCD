@@ -29,12 +29,11 @@ The ticket asks to separate these concerns and to test the rules without opening
 Swing. The implementation now uses `PromotionPolicy` for allowed values and a
 separate `PromotionChooser` boundary for player selection.
 
-## 2. What the code did before
-
-### Branch
+## 2. Branch
 
 The work was implemented on branch `8_SJ_S3_Promotion_Rules`.
 
+## 3. What the code did before
 
 ### The promotion dialog
 
@@ -81,7 +80,7 @@ The final fallback meant that an invalid string could silently become a Knight.
 This also made promotion rules less explicit because valid names were repeated
 across the dialog and board code.
 
-## 3. The new promotion policy
+## 4. The new promotion policy
 
 The new
 [`PromotionPolicy.java`](../../joChess-1.0.1-sources/jchess/PromotionPolicy.java)
@@ -111,7 +110,7 @@ Keeping the list unmodifiable prevents callers from changing the policy's shared
 choice list. Callers that need to present or test choices receive the same
 canonical values.
 
-## 4. The separate chooser abstraction
+## 5. The separate chooser abstraction
 
 The new
 [`PromotionChooser.java`](../../joChess-1.0.1-sources/jchess/PromotionChooser.java)
@@ -129,7 +128,7 @@ returns a player's selected name. A separate implementation could use Swing,
 the console, a test fake, or a network game UI without moving the rule list into
 that implementation.
 
-## 5. How the Swing dialog implements selection
+## 6. How the Swing dialog implements selection
 
 [`PawnPromotionWindow.java`](../../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java)
 now implements both `ActionListener` and `PromotionChooser`.
@@ -161,7 +160,7 @@ The dialog receives policy choices through the interface rather than defining
 the list itself. It remains responsible only for selecting a value and displaying
 the choice; validation is provided by `PromotionPolicy`.
 
-## 6. How the view and board changed
+## 7. How the view and board changed
 
 ### `JChessView`
 
@@ -191,7 +190,7 @@ Invalid `null`, empty, or unknown values now throw
 `IllegalArgumentException`. The existing four `if`/`else if` branches still
 construct the normal promoted piece classes.
 
-## 7. Before and after behavior
+## 8. Before and after behavior
 
 | Case | Before | After |
 |---|---|---|
@@ -207,7 +206,7 @@ construct the normal promoted piece classes.
 The normal player-visible behavior is unchanged. The behavior for invalid values
 is deliberately stricter.
 
-## 8. Headless tests
+## 9. Headless tests
 
 See
 [`PromotionPolicyTest.java`](../../tests/jchess/PromotionPolicyTest.java).
@@ -225,7 +224,7 @@ The test is intentionally headless: it is suitable for running in a build
 environment without a graphical display. It verifies rule behavior independently
 of Swing.
 
-## 9. Verification performed
+## 10. Verification performed
 
 The Maven test suite was run from the repository root:
 
@@ -244,7 +243,7 @@ The result was:
 The suite includes the existing five `GameFileServiceTest` tests and the three
 new promotion-policy tests.
 
-## 10. Files to review
+## 11. Files to review
 
 - [`PromotionPolicy.java`](../../joChess-1.0.1-sources/jchess/PromotionPolicy.java)
   — central allowed-choice and validation rules.
