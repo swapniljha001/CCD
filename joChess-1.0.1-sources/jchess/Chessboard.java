@@ -113,7 +113,7 @@ public class Chessboard extends JPanel
 
         if (places.equals("")) //if newGame
         {
-            if (this.settings.upsideDown)
+            if (this.settings.isUpsideDown())
             {
                 this.setPieces4NewGame(true, plWhite, plBlack);
             }
@@ -212,7 +212,7 @@ public class Chessboard extends JPanel
             System.out.println("click out of chessboard.");
             return null;
         }
-        if (this.settings.renderLabels)
+        if (this.settings.isRenderLabels())
         {
             x -= this.upDownLabel.getHeight(null);
             y -= this.upDownLabel.getHeight(null);
@@ -425,7 +425,7 @@ public class Chessboard extends JPanel
 
     int get_height(boolean includeLabels)
     {
-        if (this.settings.renderLabels)
+        if (this.settings.isRenderLabels())
         {
             return Chessboard.image.getHeight(null) + upDownLabel.getHeight(null);
         }
@@ -647,7 +647,7 @@ public class Chessboard extends JPanel
 
     public boolean redo(boolean refresh)
     {
-        if ( this.settings.gameType == Settings.gameTypes.local ) //redo only for local game
+        if ( this.settings.getGameType() == Settings.gameTypes.local ) //redo only for local game
         {
             Move first = this.moves_history.redo();
 
@@ -805,7 +805,7 @@ public class Chessboard extends JPanel
 
     public Point getTopLeftPoint()
     {
-        if (this.settings.renderLabels)
+        if (this.settings.isRenderLabels())
         {
             return new Point(this.topLeft.x + this.upDownLabel.getHeight(null), this.topLeft.y + this.upDownLabel.getHeight(null));
         }
@@ -818,7 +818,7 @@ public class Chessboard extends JPanel
         Graphics2D g2d = (Graphics2D) g;
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         Point topLeftPoint = this.getTopLeftPoint();
-        if (this.settings.renderLabels)
+        if (this.settings.isRenderLabels())
         {
             if(topLeftPoint.x <= 0 && topLeftPoint.y <= 0) //if renderLabels and (0,0), than draw it! (for first run)
             {
@@ -870,7 +870,7 @@ public class Chessboard extends JPanel
         g.dispose();
         Chessboard.image = resized.getScaledInstance(height, height, 0);
         this.square_height = (float) (height / 8);
-        if (this.settings.renderLabels)
+        if (this.settings.isRenderLabels())
         {
             height += 2 * (this.upDownLabel.getHeight(null));
         }
@@ -911,16 +911,16 @@ public class Chessboard extends JPanel
         uDL2D.setColor(Color.black);
         uDL2D.setFont(new Font("Arial", Font.BOLD, 12));
         int addX = (square_height / 2);
-        if (this.settings.renderLabels)
+        if (this.settings.isRenderLabels())
         {
             addX += labelHeight;
         }
 
         String[] letters =
-                {
-                        "a", "b", "c", "d", "e", "f", "g", "h"
-                };
-        if (!this.settings.upsideDown)
+        {
+            "a", "b", "c", "d", "e", "f", "g", "h"
+        };
+        if (!this.settings.isUpsideDown())
         {
             for (int i = 1; i <= letters.length; i++)
             {
@@ -947,7 +947,7 @@ public class Chessboard extends JPanel
         uDL2D.setColor(Color.black);
         uDL2D.setFont(new Font("Arial", Font.BOLD, 12));
 
-        if (this.settings.upsideDown)
+        if (this.settings.isUpsideDown())
         {
             for (int i = 1; i <= 8; i++)
             {

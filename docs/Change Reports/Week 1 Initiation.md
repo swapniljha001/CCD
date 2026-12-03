@@ -1,0 +1,4 @@
+- Creating Repository
+- Initial Commit of source code
+- Familiarizing the team with Git
+- Maven build system was chosen as Vedanti had better experience with Maven.

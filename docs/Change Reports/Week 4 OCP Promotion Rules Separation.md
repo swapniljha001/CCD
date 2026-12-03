@@ -29,11 +29,15 @@ The ticket asks to separate these concerns and to test the rules without opening
 Swing. The implementation now uses `PromotionPolicy` for allowed values and a
 separate `PromotionChooser` boundary for player selection.
 
-## 2. What the code did before
+## 2. Branch
+
+The work was implemented on branch `8_SJ_S3_Promotion_Rules`.
+
+## 3. What the code did before
 
 ### The promotion dialog
 
-See [`PawnPromotionWindow.java`](../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java).
+See [`PawnPromotionWindow.java`](../../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java).
 It was a `JDialog` containing four image buttons: Queen, Rook, Bishop, and Knight.
 When a button was pressed, `actionPerformed(ActionEvent)` stored a capitalized
 piece name in the public `String result` field:
@@ -53,7 +57,7 @@ choices to an abstraction; the buttons themselves were the source of truth.
 
 ### The view wrapper
 
-See [`JChessView.java`](../joChess-1.0.1-sources/jchess/JChessView.java).
+See [`JChessView.java`](../../joChess-1.0.1-sources/jchess/JChessView.java).
 `showPawnPromotionBox(String color)` reused one `PawnPromotionWindow`, changed
 the piece icons for the pawn's color, used `JChessApp.getApplication().show(...)`
 to display it, and returned `promotionBox.result`.
@@ -63,7 +67,7 @@ validation or chooser abstraction.
 
 ### The board transformation
 
-See [`Chessboard.java`](../joChess-1.0.1-sources/jchess/Chessboard.java).
+See [`Chessboard.java`](../../joChess-1.0.1-sources/jchess/Chessboard.java).
 After a pawn move reached row `0` or row `7`, the board:
 
 1. Determined `"W"` or `"B"` for the piece icons.
@@ -76,10 +80,10 @@ The final fallback meant that an invalid string could silently become a Knight.
 This also made promotion rules less explicit because valid names were repeated
 across the dialog and board code.
 
-## 3. The new promotion policy
+## 4. The new promotion policy
 
 The new
-[`PromotionPolicy.java`](../joChess-1.0.1-sources/jchess/PromotionPolicy.java)
+[`PromotionPolicy.java`](../../joChess-1.0.1-sources/jchess/PromotionPolicy.java)
 owns the allowed promotion values.
 
 It defines these choices in one ordered, unmodifiable list:
@@ -106,10 +110,10 @@ Keeping the list unmodifiable prevents callers from changing the policy's shared
 choice list. Callers that need to present or test choices receive the same
 canonical values.
 
-## 4. The separate chooser abstraction
+## 5. The separate chooser abstraction
 
 The new
-[`PromotionChooser.java`](../joChess-1.0.1-sources/jchess/PromotionChooser.java)
+[`PromotionChooser.java`](../../joChess-1.0.1-sources/jchess/PromotionChooser.java)
 defines:
 
 ```java
@@ -124,9 +128,9 @@ returns a player's selected name. A separate implementation could use Swing,
 the console, a test fake, or a network game UI without moving the rule list into
 that implementation.
 
-## 5. How the Swing dialog implements selection
+## 6. How the Swing dialog implements selection
 
-[`PawnPromotionWindow.java`](../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java)
+[`PawnPromotionWindow.java`](../../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java)
 now implements both `ActionListener` and `PromotionChooser`.
 
 The normal choices remain the same. The dialog still contains the Queen, Rook,
@@ -156,11 +160,11 @@ The dialog receives policy choices through the interface rather than defining
 the list itself. It remains responsible only for selecting a value and displaying
 the choice; validation is provided by `PromotionPolicy`.
 
-## 6. How the view and board changed
+## 7. How the view and board changed
 
 ### `JChessView`
 
-See [`JChessView.java`](../joChess-1.0.1-sources/jchess/JChessView.java).
+See [`JChessView.java`](../../joChess-1.0.1-sources/jchess/JChessView.java).
 The old sequence displayed the dialog directly and read `promotionBox.result`.
 It now calls:
 
@@ -173,7 +177,7 @@ dialog chooser.
 
 ### `Chessboard`
 
-See [`Chessboard.java`](../joChess-1.0.1-sources/jchess/Chessboard.java).
+See [`Chessboard.java`](../../joChess-1.0.1-sources/jchess/Chessboard.java).
 The board now validates the dialog's return value before transforming the pawn:
 
 ```java
@@ -186,7 +190,7 @@ Invalid `null`, empty, or unknown values now throw
 `IllegalArgumentException`. The existing four `if`/`else if` branches still
 construct the normal promoted piece classes.
 
-## 7. Before and after behavior
+## 8. Before and after behavior
 
 | Case | Before | After |
 |---|---|---|
@@ -202,10 +206,10 @@ construct the normal promoted piece classes.
 The normal player-visible behavior is unchanged. The behavior for invalid values
 is deliberately stricter.
 
-## 8. Headless tests
+## 9. Headless tests
 
 See
-[`PromotionPolicyTest.java`](../tests/jchess/PromotionPolicyTest.java).
+[`PromotionPolicyTest.java`](../../tests/jchess/PromotionPolicyTest.java).
 The tests exercise `PromotionPolicy` directly and do not construct or open
 `PawnPromotionWindow`, `JDialog`, or `JFrame`.
 
@@ -220,7 +224,7 @@ The test is intentionally headless: it is suitable for running in a build
 environment without a graphical display. It verifies rule behavior independently
 of Swing.
 
-## 9. Verification performed
+## 10. Verification performed
 
 The Maven test suite was run from the repository root:
 
@@ -239,17 +243,17 @@ The result was:
 The suite includes the existing five `GameFileServiceTest` tests and the three
 new promotion-policy tests.
 
-## 10. Files to review
+## 11. Files to review
 
-- [`PromotionPolicy.java`](../joChess-1.0.1-sources/jchess/PromotionPolicy.java)
+- [`PromotionPolicy.java`](../../joChess-1.0.1-sources/jchess/PromotionPolicy.java)
   — central allowed-choice and validation rules.
-- [`PromotionChooser.java`](../joChess-1.0.1-sources/jchess/PromotionChooser.java)
+- [`PromotionChooser.java`](../../joChess-1.0.1-sources/jchess/PromotionChooser.java)
   — UI-independent selection boundary.
-- [`PawnPromotionWindow.java`](../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java)
+- [`PawnPromotionWindow.java`](../../joChess-1.0.1-sources/jchess/PawnPromotionWindow.java)
   — Swing implementation of the chooser.
-- [`JChessView.java`](../joChess-1.0.1-sources/jchess/JChessView.java)
+- [`JChessView.java`](../../joChess-1.0.1-sources/jchess/JChessView.java)
   — passes policy choices to the dialog.
-- [`Chessboard.java`](../joChess-1.0.1-sources/jchess/Chessboard.java)
+- [`Chessboard.java`](../../joChess-1.0.1-sources/jchess/Chessboard.java)
   — validates the returned choice before constructing the piece.
-- [`PromotionPolicyTest.java`](../tests/jchess/PromotionPolicyTest.java)
+- [`PromotionPolicyTest.java`](../../tests/jchess/PromotionPolicyTest.java)
   — headless policy tests.
