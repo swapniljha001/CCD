@@ -31,7 +31,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
 /**
-Class to represent a piece (any kind) - this class should be extended to represent pawn, bishop etc.
+ Class to represent a piece (any kind) - this class should be extended to represent pawn, bishop etc.
  */
 public abstract class Piece
 {
@@ -136,7 +136,7 @@ public abstract class Piece
         }
     }
     //void setImages(String white, String black) {
-        /* method set image to black or white (depends on player color)
+    /* method set image to black or white (depends on player color)
      * @white: String with name of image with white piece
      * @black: String with name of image with black piece
      * */
@@ -165,25 +165,14 @@ public abstract class Piece
         return false;
     }
 
-    /** 
+    /**
      * @param x y position on chessboard
      * @param y  y position on chessboard
      * @return true if can move, false otherwise
      * */
     protected boolean checkPiece(int x, int y)
     {
-        if (chessboard.squares[x][y].piece != null
-                && chessboard.squares[x][y].piece.name.equals("King"))
-        {
-            return false;
-        }
-        Piece piece = chessboard.squares[x][y].piece;
-        if (piece == null || //if this sqhuare is empty
-                piece.player != this.player) //or piece is another player
-        {
-            return true;
-        }
-        return false;
+        return chessboard.canOccupy(x, y, this.player); //empty, or another player's piece that is not a king
     }
 
     /** Method check if piece has other owner than calling piece
@@ -193,16 +182,21 @@ public abstract class Piece
      * */
     protected boolean otherOwner(int x, int y)
     {
-        Square sq = chessboard.squares[x][y];
-        if (sq.piece == null)
+        return chessboard.hasOpposingPiece(x, y, this.player);
+    }
+
+    /** Adds the square (x, y) to the list of moves if the move keeps the own king safe
+     * @param list the list of possible moves to add to
+     * @param x x position on chessboard
+     * @param y y position on chessboard
+     * */
+    protected void addIfKingSafe(ArrayList list, int x, int y)
+    {
+        Square target = chessboard.getSquareAt(x, y);
+        if (chessboard.isKingSafeAfterMove(this.square, target))
         {
-            return false;
+            list.add(target);
         }
-        if (this.player != sq.piece.player)
-        {
-            return true;
-        }
-        return false;
     }
 
     public String getSymbol()
