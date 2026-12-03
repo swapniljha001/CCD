@@ -37,6 +37,9 @@ java -jar target/MyOpenChess-standalone.jar
 
 ## 4. Team work tracked in issues
 
+Shared three-player rule decisions: [S1: Three-Player Chess Rules](docs/three-player-rules.md).
+Later stories should cite this page for board, setup, turn order, and end-state rules.
+
 1. Pranav, board queries: [issue #1](https://code.ovgu.de/csse-lehre/ccd/wt2627/galahad/ccd-galahad/-/work_items/1).
 2. Swapnil, piece movement (current issue assignee): [issue #2](https://code.ovgu.de/csse-lehre/ccd/wt2627/galahad/ccd-galahad/-/work_items/2).
 3. Vedanti, game queries and history (current issue assignee): [issue #3](https://code.ovgu.de/csse-lehre/ccd/wt2627/galahad/ccd-galahad/-/work_items/3).
