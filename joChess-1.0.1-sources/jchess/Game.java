@@ -28,8 +28,9 @@ import java.awt.*;
 import java.io.File;
 import java.io.BufferedReader;
 import java.awt.event.ComponentListener;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
 
 /** Class responsible for the starts of new games, loading games,
  * saving it, and for ending it.
@@ -43,6 +44,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     public boolean blockedChessboard;
     public Chessboard chessboard;
     private Player activePlayer;
+    private Player startingPlayer;
+    private Player winner;
+    private List<Player> clockwisePlayers;
+    private final Random random;
     public GameClock gameClock;
     public Client client;
     public Moves moves;
@@ -50,10 +55,16 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
     Game()
     {
+        this(BoardTopology.CLASSIC, new Random());
+    }
+
+    Game(BoardTopology topology, Random random)
+    {
+        this.random = random;
         this.setLayout(null);
         this.moves = new Moves(this);
         settings = new Settings();
-        chessboard = new Chessboard(this.settings, this.moves);
+        chessboard = new Chessboard(this.settings, this.moves, topology);
         chessboard.setVisible(true);
         chessboard.setSize(Chessboard.img_height, Chessboard.img_widht);
         chessboard.addMouseListener(this);
@@ -177,32 +188,40 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     public void newGame()
     {
-        chessboard.setPieces("", settings.getPlayerWhite(), settings.getPlayerBlack());
-
-        //System.out.println("new game, game type: "+settings.gameType.name());
-
-        activePlayer = settings.getPlayerWhite();
-        if (activePlayer.playerType != Player.playerTypes.localUser)
+        moves.reset();
+        winner = null;
+        if (chessboard.isThreePlayer())
         {
-            this.blockedChessboard = true;
+            clockwisePlayers = Arrays.asList(settings.getPlayerWhite(), settings.getPlayerBlack(),
+                    settings.getPlayerNeutral());
+            settings.setGameType(Settings.gameTypes.local);
+            for (Player player : clockwisePlayers)
+            {
+                player.setType(Player.playerTypes.localUser);
+            }
+            chessboard.setPiecesForThreePlayers(clockwisePlayers);
+            startingPlayer = clockwisePlayers.get(random.nextInt(clockwisePlayers.size()));
         }
-        //dirty hacks starts over here :) 
-        //to fix rendering artefacts on first run
-        // Game activeGame = JChessApp.jcv.getActiveTabGame();
-        // if( activeGame != null && JChessApp.jcv.getNumberOfOpenedTabs() == 0 )
-        // {
-        // activeGame.chessboard.resizeChessboard(activeGame.chessboard.get_height(false));
-        // activeGame.chessboard.repaint();
-        // activeGame.repaint();
-        // }
-        // chessboard.repaint();
-        // this.repaint();
-        //dirty hacks ends over here :)
-        // Solution added
-        System.out.println("working chessboard");
-        chessboard.resizeChessboard(chessboard.get_height(false));
+        else
+        {
+            chessboard.setPieces("", settings.getPlayerWhite(), settings.getPlayerBlack());
+            startingPlayer = settings.getPlayerWhite();
+            chessboard.resizeChessboard(chessboard.get_height(false));
+        }
+        activePlayer = startingPlayer;
+        blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
         chessboard.repaint();
-        this.repaint();
+        repaint();
+    }
+
+    public Player getStartingPlayer()
+    {
+        return startingPlayer;
+    }
+
+    Player getWinner()
+    {
+        return winner;
     }
 
     /** Method to end game
@@ -219,16 +238,24 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     public void switchActive()
     {
-        if (activePlayer == settings.getPlayerWhite())
+        if (chessboard.isThreePlayer())
         {
-            activePlayer = settings.getPlayerBlack();
-        }
-        else
-        {
-            activePlayer = settings.getPlayerWhite();
+            int current = clockwisePlayers.indexOf(activePlayer);
+            for (int step = 1; step <= clockwisePlayers.size(); step++)
+            {
+                Player candidate = clockwisePlayers.get((current + step) % clockwisePlayers.size());
+                if (chessboard.hasKing(candidate))
+                {
+                    activePlayer = candidate;
+                    return;
+                }
+            }
+            throw new IllegalStateException("The game has no active players");
         }
 
-        this.gameClock.switch_clocks();
+        activePlayer = activePlayer == settings.getPlayerWhite()
+                ? settings.getPlayerBlack() : settings.getPlayerWhite();
+        gameClock.switch_clocks();
     }
 
     /** Method of getting accualy active player
@@ -243,64 +270,68 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     public void nextMove()
     {
+        if (winner != null)
+        {
+            return;
+        }
         switchActive();
-
-        System.out.println("next move, active player: " + activePlayer.name + ", color: " + activePlayer.color.name() + ", type: " + activePlayer.playerType.name());
-        if (activePlayer.playerType == Player.playerTypes.localUser)
+        if (chessboard.isThreePlayer())
         {
-            this.blockedChessboard = false;
+            if (chessboard.activePlayerCount() == 1)
+            {
+                winner = activePlayer;
+                blockedChessboard = true;
+            }
         }
-        else if (activePlayer.playerType == Player.playerTypes.networkUser)
+        else
         {
-            this.blockedChessboard = true;
-        }
-        else if (activePlayer.playerType == Player.playerTypes.computer)
-        {
+            blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
         }
     }
 
-    /** Method to simulate Move to check if it's correct etc. (usable for network game).
-     * @param beginX from which X (on chessboard) move starts
-     * @param beginY from which Y (on chessboard) move starts
-     * @param endX   to   which X (on chessboard) move go
-     * @param endY   to   which Y (on chessboard) move go
-     * */
+    /** Applies a confirmed stalemate. Continuation awaits the rules for the retained pieces. */
+    void eliminateStalematedPlayer()
+    {
+        if (!chessboard.isThreePlayer() || blockedChessboard || chessboard.activePlayerCount() < 2)
+        {
+            throw new IllegalStateException("An active three-player turn is required");
+        }
+        if (chessboard.getKingStatus(activePlayer.color) != 2)
+        {
+            throw new IllegalStateException("The active player is not stalemated");
+        }
+        chessboard.removeKing(activePlayer);
+        nextMove();
+        blockedChessboard = true;
+    }
+
+    /** Validates and applies a move received with classic board coordinates. */
     public boolean simulateMove(int beginX, int beginY, int endX, int endY)
     {
-        try
-        {
-            chessboard.select(chessboard.getSquareAt(beginX, beginY));
-            if (chessboard.activeSquare.piece.allMoves().indexOf(chessboard.getSquareAt(endX, endY)) != -1) //move
-            {
-                chessboard.move(chessboard.getSquareAt(beginX, beginY), chessboard.getSquareAt(endX, endY));
-            }
-            else
-            {
-                System.out.println("Bad move");
-                return false;
-            }
-            chessboard.unselect();
-            nextMove();
+        return playMove(chessboard.getSquareAt(beginX, beginY), chessboard.getSquareAt(endX, endY));
+    }
 
-            return true;
+    boolean playMove(Square from, Square to)
+    {
+        return playMove(from, to, false);
+    }
 
-        }
-        catch(StringIndexOutOfBoundsException exc)
+    private boolean playMove(Square from, Square to, boolean sendToNetwork)
+    {
+        if ((chessboard.isThreePlayer() && blockedChessboard)
+                || !chessboard.isBoardSquare(from) || !chessboard.isBoardSquare(to)
+                || from.piece == null || from.piece.player != activePlayer
+                || !from.piece.allMoves().contains(to))
         {
             return false;
         }
-        catch(ArrayIndexOutOfBoundsException exc)
+        if (sendToNetwork)
         {
-            return false;
+            client.sendMove(from.pozX, from.pozY, to.pozX, to.pozY);
         }
-        catch(NullPointerException exc)
-        {
-            return false;
-        }
-        finally
-        {
-            Logger.getLogger(Game.class.getName()).log(Level.SEVERE, null, "ERROR");
-        }
+        chessboard.move(from, to);
+        nextMove();
+        return true;
     }
 
     // MouseListener:
@@ -400,86 +431,36 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             this.redo();
         }
-        else if (event.getButton() == MouseEvent.BUTTON1) //left button
+        else if (event.getButton() == MouseEvent.BUTTON1 && !blockedChessboard)
         {
-
-            if (!blockedChessboard)
+            Square square = chessboard.getSquare(event.getX(), event.getY());
+            if (square == null)
             {
-                try
-                {
-                    int x = event.getX();//get X position of mouse
-                    int y = event.getY();//get Y position of mouse
-
-                    Square sq = chessboard.getSquare(x, y);
-                    if ((sq == null && sq.piece == null && chessboard.activeSquare == null)
-                            || (this.chessboard.activeSquare == null && sq.piece != null && sq.piece.player != this.activePlayer))
-                    {
-                        return;
-                    }
-
-                    if (sq.piece != null && sq.piece.player == this.activePlayer && sq != chessboard.activeSquare)
-                    {
-                        chessboard.unselect();
-                        chessboard.select(sq);
-                    }
-                    else if (chessboard.activeSquare == sq) //unselect
-                    {
-                        chessboard.unselect();
-                    }
-                    else if (chessboard.activeSquare != null && chessboard.activeSquare.piece != null
-                            && chessboard.activeSquare.piece.allMoves().indexOf(sq) != -1) //move
-                    {
-                        if (settings.getGameType() == Settings.gameTypes.local)
-                        {
-                            chessboard.move(chessboard.activeSquare, sq);
-                        }
-                        else if (settings.getGameType() == Settings.gameTypes.network)
-                        {
-                            client.sendMove(chessboard.activeSquare.pozX, chessboard.activeSquare.pozY, sq.pozX, sq.pozY);
-                            chessboard.move(chessboard.activeSquare, sq);
-                        }
-
-                        chessboard.unselect();
-
-                        //switch player
-                        this.nextMove();
-
-                        //checkmate or stalemate
-                        Player.colors sideToMove;
-                        if (this.activePlayer == settings.getPlayerWhite())
-                        {
-                            sideToMove = Player.colors.white;
-                        }
-                        else
-                        {
-                            sideToMove = Player.colors.black;
-                        }
-
-                        switch (chessboard.getKingStatus(sideToMove))
-                        {
-                            case 1:
-                                this.endGame("Checkmate! " + sideToMove.toString() + " player lose!");
-                                break;
-                            case 2:
-                                this.endGame("Stalemate! Draw!");
-                                break;
-                        }
-                    }
-
-                }
-                catch(NullPointerException exc)
-                {
-                    System.err.println(exc.getMessage());
-                    chessboard.repaint();
-                    return;
-                }
+                return;
             }
-            else if (blockedChessboard)
+
+            if (chessboard.activeSquare == square)
             {
-                System.out.println("Chessboard is blocked");
+                chessboard.unselect();
+            }
+            else if (square.piece != null && square.piece.player == activePlayer)
+            {
+                chessboard.select(square);
+            }
+            else if (playMove(chessboard.activeSquare, square, settings.getGameType() == Settings.gameTypes.network)
+                    && !chessboard.isThreePlayer())
+            {
+                switch (chessboard.getKingStatus(activePlayer.color))
+                {
+                    case 1:
+                        endGame("Checkmate! " + activePlayer.color + " player lose!");
+                        break;
+                    case 2:
+                        endGame("Stalemate! Draw!");
+                        break;
+                }
             }
         }
-        //chessboard.repaint();
     }
 
     public void mouseReleased(MouseEvent arg0)

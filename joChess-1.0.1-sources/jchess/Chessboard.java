@@ -26,7 +26,11 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import javax.swing.JPanel;
 import jchess.Moves.castling;
 
@@ -62,8 +66,7 @@ public class Chessboard extends JPanel
     public static final int img_height = img_widht;//image height
     private ArrayList moves;
     private Settings settings;
-    public King kingWhite;
-    public King kingBlack;
+    private final Map<Player.colors, King> kings = new EnumMap<Player.colors, King>(Player.colors.class);
     //-------- for undo ----------
     private Square undo1_sq_begin = null;
     private Square undo1_sq_end = null;
@@ -155,30 +158,56 @@ public class Chessboard extends JPanel
             bottom = plBlack;
         }
         top.goDown = true;
+        bottom.goDown = false;
 
-        BoardSetup setup = this.boardSetup;
-        if (setup == null) //normal two-player setup is the default
+        BoardSetup setup = boardSetup == null ? BoardSetup.standard(upsideDown) : boardSetup;
+        placePieces(setup, Arrays.asList(top, bottom));
+    }
+
+    void setPiecesForThreePlayers(List<Player> players)
+    {
+        for (int region = 0; region < players.size(); region++)
         {
-            setup = BoardSetup.standard(upsideDown);
+            Player player = players.get(region);
+            player.goDown = true;
+            player.homeRegion = region;
         }
-        for (BoardSetup.Placement p : setup.getPlacements())
+        BoardSetup setup = boardSetup == null ? BoardSetup.threePlayer() : boardSetup;
+        placePieces(setup, players);
+    }
+
+    private void placePieces(BoardSetup setup, List<Player> players)
+    {
+        kings.clear();
+        for (Square[][] region : regionalSquares)
         {
-            Player owner = (p.side == BoardSetup.Side.TOP) ? top : bottom;
-            Piece piece = this.createPiece(p.type, owner);
-            this.squares[p.x][p.y].setPiece(piece);
-            if (p.type == BoardSetup.Type.KING)
+            for (Square[] file : region)
             {
-                if (owner.color == Player.colors.white)
+                for (Square square : file)
                 {
-                    kingWhite = (King) piece;
-                }
-                else
-                {
-                    kingBlack = (King) piece;
+                    if (square.piece != null)
+                    {
+                        square.piece.square = null;
+                        square.piece = null;
+                    }
                 }
             }
         }
-    }/*--endOf-setPieces(boolean upsideDown)--*/
+        twoSquareMovedPawn = null;
+        twoSquareMovedPawn2 = null;
+        unselect();
+
+        for (BoardSetup.Placement p : setup.getPlacements())
+        {
+            Player owner = players.get(p.side.ordinal());
+            Piece piece = this.createPiece(p.type, owner);
+            getSquareAt(p.region, p.x, p.y).setPiece(piece);
+            if (piece instanceof King)
+            {
+                kings.put(owner.color, (King) piece);
+            }
+        }
+    }
 
     /** Lets a test use a small setup instead of the normal one (null = normal setup)
      * @param setup the setup to use for the next new game
@@ -271,6 +300,16 @@ public class Chessboard extends JPanel
         return regionalSquares[region][file][rank];
     }
 
+    Square offset(Square origin, int fileDelta, int rankDelta)
+    {
+        return getSquareAt(origin.getRegion(), origin.pozX + fileDelta, origin.pozY + rankDelta);
+    }
+
+    boolean isThreePlayer()
+    {
+        return topology == BoardTopology.THREE_PLAYER;
+    }
+
     /** Returns whether an in-bounds square is unoccupied. */
     public boolean isEmpty(int x, int y)
     {
@@ -285,13 +324,17 @@ public class Chessboard extends JPanel
         {
             throw new IllegalArgumentException("Player is required");
         }
-        Square square = getSquareAt(x, y);
+        return canOccupy(getSquareAt(x, y), player);
+    }
+
+    private boolean canOccupy(Square square, Player player)
+    {
         if (square == null)
         {
             return false;
         }
         Piece piece = square.piece;
-        return piece == null || (piece.player != player && !"King".equals(piece.name));
+        return piece == null || (piece.player != player && !(piece instanceof King));
     }
 
     /** Returns whether an in-bounds square holds a piece owned by a different player. */
@@ -306,7 +349,7 @@ public class Chessboard extends JPanel
     }
 
     /**
-     * Tests the moving piece's king after a temporary non-king move.
+     * Tests the moving piece's king after a temporary move.
      * The caller supplies the move geometry. Invalid squares, sources and destinations return false.
      */
     public boolean isKingSafeAfterMove(Square from, Square to)
@@ -316,8 +359,7 @@ public class Chessboard extends JPanel
             return false;
         }
         Piece movingPiece = from.piece;
-        if (movingPiece == null || movingPiece instanceof King
-                || !canOccupy(to.pozX, to.pozY, movingPiece.player))
+        if (movingPiece == null || !canOccupy(to, movingPiece.player))
         {
             return false;
         }
@@ -326,13 +368,14 @@ public class Chessboard extends JPanel
         Piece destinationPiece = to.piece;
         try
         {
-            // The legacy safety check only changes square occupants during the probe.
+            movingPiece.square = to;
             to.piece = movingPiece;
             from.piece = null;
             return !king.isChecked();
         }
         finally
         {
+            movingPiece.square = from;
             from.piece = movingPiece;
             to.piece = destinationPiece;
         }
@@ -347,35 +390,12 @@ public class Chessboard extends JPanel
     /** Returns 0 for a side with a legal move, 1 for checkmate, or 2 for stalemate. */
     public int getKingStatus(Player.colors color)
     {
-        King king = getPlacedKing(color);
-        Piece[][] occupants = new Piece[bottom + 1][bottom + 1];
-        for (int x = top; x <= bottom; x++)
-        {
-            for (int y = top; y <= bottom; y++)
-            {
-                occupants[x][y] = this.squares[x][y].piece;
-            }
-        }
-        try
-        {
-            return king.isCheckmatedOrStalemated();
-        }
-        finally
-        {
-            // Legacy move generation can leave a temporary move in place if it throws.
-            for (int x = top; x <= bottom; x++)
-            {
-                for (int y = top; y <= bottom; y++)
-                {
-                    this.squares[x][y].piece = occupants[x][y];
-                }
-            }
-        }
+        return getPlacedKing(color).isCheckmatedOrStalemated();
     }
 
-    private boolean isBoardSquare(Square square)
+    boolean isBoardSquare(Square square)
     {
-        return square != null && getSquareAt(square.pozX, square.pozY) == square;
+        return square != null && getSquareAt(square.getRegion(), square.pozX, square.pozY) == square;
     }
 
     private boolean isKingPlaced(King king)
@@ -389,11 +409,82 @@ public class Chessboard extends JPanel
         {
             throw new IllegalArgumentException("King colour is required");
         }
-        if (!isKingPlaced(this.kingWhite) || !isKingPlaced(this.kingBlack))
+        King king = kings.get(color);
+        if (!isKingPlaced(king))
         {
-            throw new IllegalStateException("Both kings must be on the board");
+            throw new IllegalStateException("The " + color + " king must be on the board");
         }
-        return color == Player.colors.white ? this.kingWhite : this.kingBlack;
+        return king;
+    }
+
+    boolean hasKing(Player player)
+    {
+        King king = kings.get(player.color);
+        return isKingPlaced(king) && king.player == player;
+    }
+
+    int activePlayerCount()
+    {
+        return kings.size();
+    }
+
+    void removeKing(Player player)
+    {
+        King king = getPlacedKing(player.color);
+        king.square.piece = null;
+        king.square = null;
+        kings.remove(player.color);
+    }
+
+    boolean isAttacked(Square target, Player defender)
+    {
+        for (Square[][] region : regionalSquares)
+        {
+            for (Square[] file : region)
+            {
+                for (Square square : file)
+                {
+                    Piece piece = square.piece;
+                    if (piece != null && piece.player != defender && hasKing(piece.player)
+                            && piece.attackSquares().contains(target))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    boolean hasLegalMove(Player player)
+    {
+        for (Square[][] region : regionalSquares)
+        {
+            for (Square[] file : region)
+            {
+                for (Square square : file)
+                {
+                    Piece piece = square.piece;
+                    if (piece != null && piece.player == player && !piece.allMoves().isEmpty())
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    boolean checksAnOpponent(Player mover)
+    {
+        for (King king : kings.values())
+        {
+            if (king.player != mover && king.isChecked())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Method selecting piece in chessboard
@@ -497,7 +588,11 @@ public class Chessboard extends JPanel
      * */
     public void move(Square begin, Square end, boolean refresh, boolean clearForwardHistory)
     {
-
+        if (!isBoardSquare(begin) || !isBoardSquare(end) || begin.piece == null
+                || !canOccupy(end, begin.piece.player))
+        {
+            throw new IllegalArgumentException("Invalid move squares");
+        }
         castling wasCastling = Moves.castling.none;
         Piece promotedPiece = null;
         boolean wasEnPassant = false;
@@ -533,7 +628,7 @@ public class Chessboard extends JPanel
             }
 
             //Castling
-            if (begin.pozX + 2 == end.pozX)
+            if (!isThreePlayer() && begin.pozX + 2 == end.pozX)
             {
                 move(squares[7][begin.pozY], squares[end.pozX - 1][begin.pozY], false, false);
                 ifWasCastling = end.piece;  //for undo
@@ -541,7 +636,7 @@ public class Chessboard extends JPanel
                 //this.moves_history.addMove(tempBegin, tempEnd, clearForwardHistory, wasCastling, wasEnPassant);
                 //return;
             }
-            else if (begin.pozX - 2 == end.pozX)
+            else if (!isThreePlayer() && begin.pozX - 2 == end.pozX)
             {
                 move(squares[0][begin.pozY], squares[end.pozX + 1][begin.pozY], false, false);
                 ifWasCastling = end.piece;  // for undo
@@ -559,7 +654,7 @@ public class Chessboard extends JPanel
                 ((Rook) end.piece).wasMotion = true;
             }
         }
-        else if (end.piece.name.equals("Pawn"))
+        else if (end.piece.name.equals("Pawn") && !isThreePlayer())
         {
             if (twoSquareMovedPawn != null && squares[end.pozX][begin.pozY] == twoSquareMovedPawn.square) //en passant
             {

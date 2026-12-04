@@ -70,59 +70,11 @@ public class Rook extends Piece
         orgImage = image;
     }
 
-    /**
-     *  Annotation to superclass Piece changing pawns location
-     * @return  ArrayList with new possition of piece
-     */
     @Override
-    public ArrayList allMoves()
+    ArrayList<Square> attackSquares()
     {
-        ArrayList list = new ArrayList();
-        for (int i = this.square.pozY + 1; i <= 7; ++i)
-        {//up
-            if (!this.tryStep(list, this.square.pozX, i))
-            {
-                break;
-            }
-        }
-        for (int i = this.square.pozY - 1; i >= 0; --i)
-        {//down
-            if (!this.tryStep(list, this.square.pozX, i))
-            {
-                break;
-            }
-        }
-        for (int i = this.square.pozX - 1; i >= 0; --i)
-        {//left
-            if (!this.tryStep(list, i, this.square.pozY))
-            {
-                break;
-            }
-        }
-        for (int i = this.square.pozX + 1; i <= 7; ++i)
-        {//right
-            if (!this.tryStep(list, i, this.square.pozY))
-            {
-                break;
-            }
-        }
-        return list;
-    }
-
-    /** One step of the rook along a line
-     * @param list the moves found so far
-     * @param x x position of the square to try
-     * @param y y position of the square to try
-     * @return true if the rook may look further along this line, false if it must stop here
-     */
-    private boolean tryStep(ArrayList list, int x, int y)
-    {
-        if (!this.checkPiece(x, y))
-        {
-            return false; //we've to stop because we cannot go beside own piece (or over a king)
-        }
-        this.addIfKingSafe(list, x, y);
-        return !this.otherOwner(x, y); //stop after taking another player's piece
+        ArrayList<Square> squares = new ArrayList<Square>();
+        addStraightRays(squares);
+        return squares;
     }
 }
-

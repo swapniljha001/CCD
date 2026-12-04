@@ -209,17 +209,19 @@ public class Moves extends AbstractTableModel
             locMove += "(e.p)";//pawn take down opponent en passant
             wasEnPassant = true;
         }
-        Player.colors sideInCheck = this.enterBlack ? Player.colors.white : Player.colors.black;
-        if (this.game.chessboard.isKingInCheck(sideInCheck))
-        {//if checked
-
-            if (this.game.chessboard.getKingStatus(sideInCheck) == 1)
-            {//check if checkmated
-                locMove += "#";//check mate
-            }
-            else
+        if (game.chessboard.isThreePlayer())
+        {
+            if (game.chessboard.checksAnOpponent(begin.piece.player))
             {
-                locMove += "+";//check
+                locMove += "+";
+            }
+        }
+        else
+        {
+            Player.colors sideInCheck = this.enterBlack ? Player.colors.white : Player.colors.black;
+            if (game.chessboard.isKingInCheck(sideInCheck))
+            {
+                locMove += game.chessboard.getKingStatus(sideInCheck) == 1 ? "#" : "+";
             }
         }
         if (castlingMove == castling.shortCastling)
@@ -246,6 +248,16 @@ public class Moves extends AbstractTableModel
     public void clearMoveForwardStack()
     {
         this.moveForwardStack.clear();
+    }
+
+    void reset()
+    {
+        move.clear();
+        moveBackStack.clear();
+        moveForwardStack.clear();
+        enterBlack = false;
+        rowsNum = 0;
+        tableModel.setRowCount(0);
     }
 
     public JScrollPane getScrollPane()

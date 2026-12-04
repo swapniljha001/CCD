@@ -34,7 +34,7 @@ public class Player implements Serializable
     enum colors
     {
 
-        white, black
+        white, black, neutral
     }
     colors color;
 
@@ -45,6 +45,12 @@ public class Player implements Serializable
     }
     public playerTypes playerType;
     boolean goDown;
+    int homeRegion;
+
+    int pawnDirection()
+    {
+        return goDown ? 1 : -1;
+    }
 
     public Player()
     {

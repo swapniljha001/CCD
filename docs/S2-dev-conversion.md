@@ -41,3 +41,45 @@ The commands were run with `JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-21.j
 | `javap -verbose -classpath target/MyOpenChess-standalone.jar` on the board classes | `Chessboard` reported class-file major version 52. | `BoardTopology`, `Chessboard` and `Square` reported class-file major version 52. |
 
 Java 8 JAR execution, application gameplay, and a pipeline for the Step 1 commit are unverified.
+
+## Step 2 · Setup and core rules
+
+### Before
+
+At `ba50dcb`, the board could allocate three regions, while `Game.newGame` still placed two sets of pieces on the classic board and always started White. `Game.switchActive` alternated White and Black. Clicks and incoming classic network moves each validated moves separately. Piece classes generated moves with fixed 8×8 coordinates. `King.isSafe` scanned for threats by piece type, and `Chessboard.getKingStatus` took a board-wide snapshot to recover from temporary moves during that analysis.
+
+### After
+
+| Files under `joChess-1.0.1-sources/jchess/` | Change |
+| --- | --- |
+| `BoardSetup.java`, `Player.java`, `Settings.java` | Add regional placements and a neutral player. Each home region gets its standard back rank at rank 0 and eight pawns at rank 1, facing increasing local ranks. The setup reuses the existing piece factory in `Chessboard`. |
+| `Game.java` | `newGame` chooses one random starter per regional game and retains it in memory. `switchActive` cycles White → Black → Neutral in region order and skips players whose king is gone. The last active player wins. `playMove` replaces the duplicated validation and exception-based input handling in the click and classic network paths. The classic click path still presents the original mate and draw dialogs. |
+| `Piece.java`, `Bishop.java`, `Knight.java`, `Queen.java`, `Rook.java` | Shared ray and step helpers replace the repeated direction loops and color-specific king lookups. Queen uses the same straight rays as Rook and diagonal rays as Bishop. Rays include the first occupied square for threat detection and stop there. `allMoves` filters the resulting targets through the shared occupancy and king-safety checks. |
+| `King.java`, `Chessboard.java` | Replace King's dedicated, per-piece threat scans and temporary-move routines with attack generation on each piece and one board probe. The probe temporarily moves the piece, including the king when it is the mover, and restores the source, destination and mover's square reference in `finally`. The board tracks kings by color and checks attacks from every active opponent. A king's square can be attacked, and move validation rejects king captures. `getKingStatus` classifies mate or stalemate by checking the player's legal moves and king status. |
+| `Pawn.java` | Replace the duplicated up/down and White/Black paths with the player's direction, empty forward squares and diagonal attacks. A regional double step starts on the pawn's home rank and in its home region, with both squares clear. The classic en passant candidate check uses the existing vulnerable-pawn reference. |
+| `Moves.java` | Reuse DEV's `Moves.addMove` and `Move` records. The copied source and destination retain their regions and regional checking moves can be marked `+`. Starting a game clears the move lists and table. The on-screen table and notation still use the classic format. |
+
+Step 2 exposes the regional game through `Game(BoardTopology.THREE_PLAYER, Random)` for core-rule tests. The New Game menu, board rendering and hit testing, regional undo/redo, and save/load are planned for Step 4. Regional offsets stop at each boundary, so check, mate and stalemate classification is provisional at seams. Automatic regional elimination awaits the complete move graph. An explicitly confirmed stalemate can remove the player's king, keep their other pieces in place and advance the turn. If two kings remain it pauses play while the team decides how retained pieces interact. If one king remains it records the winner and blocks play. Mate and resignation removal policies remain open as recorded above.
+
+### Why
+
+For example, Neutral moves its pawn from `(2, 0, 1)` to `(2, 0, 3)`, using `(region, file, rank)` coordinates. `Game.playMove` checks that both squares are live and that Neutral owns the pawn. `Pawn.allMoves` applies the existing forward and opening-double-step rules through `Chessboard.offset`. `Piece.addIfKingSafe` invokes the adapted DEV move probe in `Chessboard.isKingSafeAfterMove`. `King.isChecked` now checks piece attacks from both active opponents. `Chessboard.move` then uses DEV's board update and `Moves.addMove` records the move before `Game.nextMove` hands the turn to White. The debugger observed candidate rank `3`, the temporary board update during the probe and White as the next active player. The test asserts that both history squares preserve region `2`.
+
+### Step 3 · Special moves
+
+- **Castling.** `King.addClassicCastling` keeps the classic moved flags, clear path, and checks on the origin, transit, and destination. `Chessboard.move` already relocates the rook and `Moves` records the castle. Adapt the home-region paths and rook relocation to the confirmed board and check each king square against both opponents.
+- **En passant.** `Pawn.allMoves` and `Chessboard.move` retain the classic vulnerable-pawn bookkeeping, capture and history flag. Confirm which active turn is eligible, including when a player is eliminated or skipped. Use regional coordinates for the landing and captured-pawn squares and remove the captured pawn during the king-safety probe.
+- **Promotion.** The DEV trigger still uses classic ranks 0 and 7 in `Chessboard.move`. Confirm regional promotion edges and pawn heading after a seam crossing. Reuse `PromotionPolicy`, the chooser in `JChessView` and `PawnPromotionWindow`, and the promoted-piece history field for the regional path.
+
+### Verification
+
+The previous Step 2 session completed the focused Maven run with 12 `ThreePlayerGameTest` tests and four `BoardTopologyTest` tests passing. The session was interrupted during the request to run the display-enabled full build, before it recorded any test output. The earlier sandbox abort in `PawnPromotionWindowTest.closeButtonIsConfiguredToDoNothing` was part of the Step 1 baseline.
+
+| Check | Result |
+| --- | --- |
+| `mvn --batch-mode --no-transfer-progress -Dsurefire.timeout=60 clean package` | Maven 3.9.16 with Oracle JDK 21.0.2 and `--release 8`. Display-enabled run passed all 26 tests with zero failures, errors or skips, including all 12 tests in the preserved `ThreePlayerGameTest.java` and the Swing promotion-window test. |
+| `java -Djava.awt.headless=true -cp target/test-classes:target/classes jchess.BoardSetupTest` | All 10 standalone checks passed. |
+| Stalemate guard check against the packaged classes | The explicit stalemate action rejected a side with legal moves and a checkmated side. In both cases the active player and king stayed in place. |
+| Inspect `target/MyOpenChess-standalone.jar` | All 70 application classes have major version 52. Bundled dependencies have major version 49. The manifest declares `jchess.JChessApp` as the entry point. |
+
+Java 8 runtime execution of the JAR, menu-driven three-player gameplay, and CI for Step 2 await verification.

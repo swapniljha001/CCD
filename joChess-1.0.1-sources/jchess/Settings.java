@@ -46,6 +46,7 @@ public class Settings implements Serializable
     private gameModes gameMode;
     private Player playerWhite;
     private Player playerBlack;
+    private final Player playerNeutral = new Player("", "neutral");
 
     public enum gameTypes
     {
@@ -138,6 +139,11 @@ public class Settings implements Serializable
     public Player getPlayerBlack()
     {
         return this.playerBlack;
+    }
+
+    Player getPlayerNeutral()
+    {
+        return playerNeutral;
     }
 
     public gameTypes getGameType()
