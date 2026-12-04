@@ -26,12 +26,14 @@ package jchess;
 public class Square
 {
 
-    int pozX; // 0-7, becouse 8 squares for row/column
-    int pozY; // 0-7, becouse 8 squares for row/column
+    private final int region;
+    final int pozX; // file within the region
+    final int pozY; // rank within the region
     public Piece piece = null;//object Piece on square (and extending Piecie)
 
-    Square(int pozX, int pozY, Piece piece)
+    Square(int region, int pozX, int pozY, Piece piece)
     {
+        this.region = region;
         this.pozX = pozX;
         this.pozY = pozY;
         this.piece = piece;
@@ -40,9 +42,12 @@ public class Square
 
     Square(Square square)
     {
-        this.pozX = square.pozX;
-        this.pozY = square.pozY;
-        this.piece = square.piece;
+        this(square.region, square.pozX, square.pozY, square.piece);
+    }
+
+    public int getRegion()
+    {
+        return region;
     }
 
     public Square clone(Square square)

@@ -39,7 +39,9 @@ public class Chessboard extends JPanel
 
     public static final int top = 0;
     public static final int bottom = 7;
-    public Square squares[][];//squares of chessboard
+    public final Square[][] squares; // region zero for existing board callers
+    private final BoardTopology topology;
+    private final Square[][][] regionalSquares;
     private static final Image orgImage = GUI.loadImage("chessboard.png");//image of chessboard
     private static Image image = Chessboard.orgImage;//image of chessboard
     private static final Image org_sel_square = GUI.loadImage("sel_square.png");//image of highlited square
@@ -84,19 +86,29 @@ public class Chessboard extends JPanel
      */
     public Chessboard(Settings settings, Moves moves_history)
     {
+        this(settings, moves_history, BoardTopology.CLASSIC);
+    }
+
+    Chessboard(Settings settings, Moves moves_history, BoardTopology topology)
+    {
         this.settings = settings;
+        this.topology = topology;
         this.activeSquare = null;
         this.square_height = img_height / 8;//we need to devide to know height of field
-        this.squares = new Square[8][8];//initalization of 8x8 chessboard
+        this.regionalSquares = new Square[topology.regionCount][topology.filesPerRegion][topology.ranksPerRegion];
+        this.squares = regionalSquares[0];
         this.active_x_square = 0;
         this.active_y_square = 0;
-        for (int i = 0; i < 8; i++)
-        {//create object for each square
-            for (int y = 0; y < 8; y++)
+        for (int region = 0; region < topology.regionCount; region++)
+        {
+            for (int file = 0; file < topology.filesPerRegion; file++)
             {
-                this.squares[i][y] = new Square(i, y, null);
+                for (int rank = 0; rank < topology.ranksPerRegion; rank++)
+                {
+                    regionalSquares[region][file][rank] = new Square(region, file, rank, null);
+                }
             }
-        }//--endOf--create object for each square
+        }
         this.moves_history = moves_history;
         this.setDoubleBuffered(true);
         this.drawLabels((int) this.square_height);
@@ -243,14 +255,20 @@ public class Chessboard extends JPanel
         return this.squares[(int) square_x - 1][(int) square_y - 1];
     }
 
-    /** Returns the square at board indices 0 through 7, or null outside the board. */
+    /** Returns the square in region zero, or null outside that region. */
     public Square getSquareAt(int x, int y)
     {
-        if (x < top || x > bottom || y < top || y > bottom)
+        return getSquareAt(0, x, y);
+    }
+
+    /** Returns the live square at the region's local file and rank, or null for invalid coordinates. */
+    public Square getSquareAt(int region, int file, int rank)
+    {
+        if (!topology.contains(region, file, rank))
         {
             return null;
         }
-        return this.squares[x][y];
+        return regionalSquares[region][file][rank];
     }
 
     /** Returns whether an in-bounds square is unoccupied. */
