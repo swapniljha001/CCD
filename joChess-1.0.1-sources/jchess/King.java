@@ -93,34 +93,20 @@ public class King extends Piece
     public ArrayList<Square> allMoves()
     {
         ArrayList<Square> moves = super.allMoves();
-        if (square != null && !chessboard.isThreePlayer() && !wasMotion && !isChecked())
+        if (square != null && !wasMotion)
         {
-            addClassicCastling(moves, 0, -1);
-            addClassicCastling(moves, 7, 1);
+            addCastling(moves, -2);
+            addCastling(moves, 2);
         }
         return moves;
     }
 
-    private void addClassicCastling(ArrayList<Square> moves, int rookFile, int direction)
+    private void addCastling(ArrayList<Square> moves, int fileDelta)
     {
-        Piece rook = chessboard.getSquareAt(rookFile, square.pozY).piece;
-        if (!(rook instanceof Rook) || rook.player != player || ((Rook) rook).wasMotion
-                || Math.abs(rookFile - square.pozX) < 3)
+        Square destination = chessboard.offset(square, fileDelta, 0);
+        if (chessboard.canCastle(square, destination))
         {
-            return;
-        }
-
-        for (int file = square.pozX + direction; file != rookFile; file += direction)
-        {
-            if (!chessboard.isEmpty(file, square.pozY))
-            {
-                return;
-            }
-        }
-        Square through = chessboard.offset(square, direction, 0);
-        if (chessboard.isKingSafeAfterMove(square, through))
-        {
-            addIfKingSafe(moves, chessboard.offset(square, direction * 2, 0));
+            moves.add(destination);
         }
     }
 

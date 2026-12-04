@@ -65,7 +65,7 @@ Step 2 exposes the regional game through `Game(BoardTopology.THREE_PLAYER, Rando
 
 For example, Neutral moves its pawn from `(2, 0, 1)` to `(2, 0, 3)`, using `(region, file, rank)` coordinates. `Game.playMove` checks that both squares are live and that Neutral owns the pawn. `Pawn.allMoves` applies the existing forward and opening-double-step rules through `Chessboard.offset`. `Piece.addIfKingSafe` invokes the adapted DEV move probe in `Chessboard.isKingSafeAfterMove`. `King.isChecked` now checks piece attacks from both active opponents. `Chessboard.move` then uses DEV's board update and `Moves.addMove` records the move before `Game.nextMove` hands the turn to White. The debugger observed candidate rank `3`, the temporary board update during the probe and White as the next active player. The test asserts that both history squares preserve region `2`.
 
-### Step 3 · Special moves
+### Special moves carried forward
 
 - **Castling.** `King.addClassicCastling` keeps the classic moved flags, clear path, and checks on the origin, transit, and destination. `Chessboard.move` already relocates the rook and `Moves` records the castle. Adapt the home-region paths and rook relocation to the confirmed board and check each king square against both opponents.
 - **En passant.** `Pawn.allMoves` and `Chessboard.move` retain the classic vulnerable-pawn bookkeeping, capture and history flag. Confirm which active turn is eligible, including when a player is eliminated or skipped. Use regional coordinates for the landing and captured-pawn squares and remove the captured pawn during the king-safety probe.
@@ -83,3 +83,39 @@ The previous Step 2 session completed the focused Maven run with 12 `ThreePlayer
 | Inspect `target/MyOpenChess-standalone.jar` | All 70 application classes have major version 52. Bundled dependencies have major version 49. The manifest declares `jchess.JChessApp` as the entry point. |
 
 Java 8 runtime execution of the JAR, menu-driven three-player gameplay, and CI for Step 2 await verification.
+
+## Step 3 · Special moves
+
+### Before
+
+At `13a7420`, only the classic board offered castling, promotion or en passant. Castling moved the rook through a second call to `Chessboard.move`, then replaced its notation with the castle. The en passant safety probe left the captured pawn in place, and the classic eligibility could survive a king or rook move. `Move` inferred whether a pawn had promoted from the classic end ranks.
+
+### After
+
+| Files under `joChess-1.0.1-sources/jchess/` | Change |
+| --- | --- |
+| `King.java`, `Chessboard.java` | Apply D2's standard castling rules on each player's home rank. Require an unmoved king and a same-owner unmoved corner rook with an empty path. Check attacks from every active opponent on the king's origin, transit square and destination. The final safety probe includes the rook's new position. |
+| `Chessboard.java`, `Move.java`, `Moves.java` | Apply the king and rook together, record one move and one notation entry, and reverse or replay both board changes as a unit. The live squares resolve from their regional coordinates. The existing `Game.playMove` flow advances the turn once. |
+| `Pawn.java`, `Chessboard.java`, `Move.java`, `Moves.java` | Use the same en passant capture-square lookup for move generation, king safety and execution. The probe removes the captured pawn and restores it afterwards. History saves the pawn and its actual square. Classic eligibility ends after the next move, including a king or rook move. Regional eligibility stays disabled while the timing is open. |
+| `Chessboard.java`, `Move.java` | Use DEV's `PromotionPolicy`, chooser and piece factory. Validate the choice before changing the board. History stores the actual promoted piece, so redo reuses it without prompting. The classic promotion edge follows the player's direction. A regional edge has to be designated by the board rules before it can trigger promotion. |
+
+### Why
+
+For example, Neutral can castle from `(2, 4, 0)` to `(2, 6, 0)` when both opponents leave the king's route safe. The rook moves from `(2, 7, 0)` to `(2, 5, 0)` with the same `Move` record. An attack by either opponent on `(2, 5, 0)` blocks the castle even if the destination is safe.
+
+### Pending decisions
+
+- **Pawn direction after a seam crossing.** If a pawn leaves its home region at rank 3, the seam map must say which square it enters and which local direction counts as forward there. That direction also controls its next diagonal captures.
+- **Promotion destinations.** The rules must identify which edge squares in either opponent's region qualify after crossing. Reaching rank 3 in the pawn's own region leaves it a pawn.
+- **En passant timing.** If White double-steps and Black declines a capture, can Neutral capture on the following turn? If Black is eliminated or skipped before moving, does Neutral inherit Black's opportunity? The proposed next-active-turn window is still open. Seam-dependent capture geometry also awaits the seam map.
+
+New Game menu integration, regional turn restoration for undo/redo, and save/load remain in Step 4.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `mvn --batch-mode --no-transfer-progress -Dsurefire.timeout=60 clean package` | Oracle JDK 21.0.2 with Maven 3.9.16 and `--release 8`. The display-enabled build passed all 26 Surefire tests with zero failures, errors or skips. This includes 10 DEV-tracked JUnit tests, including the Swing promotion-window test, and 16 existing local-only tests in `BoardTopologyTest` and `ThreePlayerGameTest`. |
+| `jchess.BoardSetupTest` standalone entry point | All 10 DEV-tracked setup checks passed. |
+| `test-output/step3/SpecialMovesLocalTest.java` | All 11 new local-only JUnit checks passed against the packaged classes. They cover both castles in all three regions, attacks from either opponent, one history action with undo and redo, en passant safety and expiry, promotion choices and rejection, and the unconfirmed regional promotion edge. The source and class files are under the existing ignored `test-output/` directory. |
+| Inspect `target/MyOpenChess-standalone.jar` | All 70 application classes have major version 52. Java 8 runtime execution and CI for Step 3 await verification. |

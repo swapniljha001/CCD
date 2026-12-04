@@ -23,34 +23,30 @@ import jchess.Moves.castling;
 class Move
 {
 
-    protected Square from = null;
-    protected Square to = null;
-    protected Piece movedPiece = null;
-    protected Piece takenPiece = null;
-    protected Piece promotedTo = null;
-    protected boolean wasEnPassant = false;
-    protected castling castlingMove = castling.none;
-    protected boolean wasPawnTwoFieldsMove = false;
+    private final Square from;
+    private final Square to;
+    private final Piece movedPiece;
+    private final Piece takenPiece;
+    private final Piece promotedTo;
+    private final Square enPassantCapture;
+    private final castling castlingMove;
+    private final boolean wasPawnTwoFieldsMove;
+    final boolean pieceHadMoved;
 
-    Move(Square from, Square to, Piece movedPiece, Piece takenPiece, castling castlingMove, boolean wasEnPassant, Piece promotedPiece)
+    Move(Square from, Square to, castling castlingMove, Square enPassantCapture, Piece promotedPiece)
     {
-        this.from = from;
-        this.to = to;
-
-        this.movedPiece = movedPiece;
-        this.takenPiece = takenPiece;
-
+        this.from = new Square(from);
+        this.to = new Square(to);
+        this.movedPiece = from.piece;
+        this.takenPiece = enPassantCapture == null ? to.piece : enPassantCapture.piece;
+        this.enPassantCapture = enPassantCapture;
         this.castlingMove = castlingMove;
-        this.wasEnPassant = wasEnPassant;
-
-        if (movedPiece.name.equals("Pawn") && Math.abs(to.pozY - from.pozY) == 2)
-        {
-            this.wasPawnTwoFieldsMove = true;
-        }
-        else if (movedPiece.name.equals("Pawn") && to.pozY == Chessboard.bottom || to.pozY == Chessboard.top && promotedPiece != null)
-        {
-            this.promotedTo = promotedPiece;
-        }
+        this.promotedTo = promotedPiece;
+        this.wasPawnTwoFieldsMove = movedPiece instanceof Pawn && promotedPiece == null
+                && from.getRegion() == to.getRegion() && from.pozX == to.pozX
+                && Math.abs(to.pozY - from.pozY) == 2;
+        this.pieceHadMoved = movedPiece instanceof King && ((King) movedPiece).wasMotion
+                || movedPiece instanceof Rook && ((Rook) movedPiece).wasMotion;
     }
 
     public Square getFrom()
@@ -75,7 +71,12 @@ class Move
 
     public boolean wasEnPassant()
     {
-        return this.wasEnPassant;
+        return enPassantCapture != null;
+    }
+
+    Square getEnPassantCapture()
+    {
+        return enPassantCapture;
     }
 
     public boolean wasPawnTwoFieldsMove()

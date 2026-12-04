@@ -102,20 +102,6 @@ public class Moves extends AbstractTableModel
         this.tableModel.addRow(new String[2]);
     }
 
-    protected void addCastling(String move)
-    {
-        this.move.remove(this.move.size() - 1);//remove last element (move of Rook)
-        if (!this.enterBlack)
-        {
-            this.tableModel.setValueAt(move, this.tableModel.getRowCount() - 1, 1);//replace last value
-        }
-        else
-        {
-            this.tableModel.setValueAt(move, this.tableModel.getRowCount() - 1, 0);//replace last value
-        }
-        this.move.add(move);//add new move (O-O or O-O-O)
-    }
-
     @Override
     public boolean isCellEditable(int a, int b)
     {
@@ -168,81 +154,65 @@ public class Moves extends AbstractTableModel
 
     }
 
-    public void addMove(Square begin, Square end, boolean registerInHistory, castling castlingMove, boolean wasEnPassant, Piece promotedPiece)
+    void addMove(Move action, boolean registerInHistory)
     {
-        boolean wasCastling = castlingMove != castling.none;
-        String locMove = new String(begin.piece.symbol);
-        
-        if( game.settings.isUpsideDown() )
+        String notation;
+        if (action.getCastlingMove() == castling.shortCastling)
         {
-            locMove += Character.toString((char) ( ( Chessboard.bottom - begin.pozX) + 97));//add letter of Square from which move was made
-            locMove += Integer.toString( begin.pozY + 1 );//add number of Square from which move was made
+            notation = "0-0";
+        }
+        else if (action.getCastlingMove() == castling.longCastling)
+        {
+            notation = "0-0-0";
         }
         else
         {
-            locMove += Character.toString((char) (begin.pozX + 97));//add letter of Square from which move was made
-            locMove += Integer.toString(8 - begin.pozY);//add number of Square from which move was made
+            notation = formatMove(action);
         }
-
-        if (end.piece != null)
-        {
-            locMove += "x";//take down opponent piece
-        }
-        else
-        {
-            locMove += "-";//normal move
-        }
-        
-        if ( game.settings.isUpsideDown() )
-        {
-            locMove += Character.toString((char) (( Chessboard.bottom - end.pozX) +  97));//add letter of Square to which move was made
-            locMove += Integer.toString( end.pozY + 1 );//add number of Square to which move was made
-        }
-        else
-        {
-            locMove += Character.toString((char) (end.pozX + 97));//add letter of Square to which move was made
-            locMove += Integer.toString(8 - end.pozY);//add number of Square to which move was made
-        }
-
-        if (begin.piece.symbol.equals("") && begin.pozX - end.pozX != 0 && end.piece == null)
-        {
-            locMove += "(e.p)";//pawn take down opponent en passant
-            wasEnPassant = true;
-        }
-        if (game.chessboard.isThreePlayer())
-        {
-            if (game.chessboard.checksAnOpponent(begin.piece.player))
-            {
-                locMove += "+";
-            }
-        }
-        else
-        {
-            Player.colors sideInCheck = this.enterBlack ? Player.colors.white : Player.colors.black;
-            if (game.chessboard.isKingInCheck(sideInCheck))
-            {
-                locMove += game.chessboard.getKingStatus(sideInCheck) == 1 ? "#" : "+";
-            }
-        }
-        if (castlingMove == castling.shortCastling)
-        {
-            this.addCastling("0-0");
-        }
-        else if (castlingMove == castling.longCastling)
-        {
-            this.addCastling("0-0-0");
-        }
-        else
-        {
-            this.move.add(locMove);
-            this.addMove2Table(locMove);
-        }
-        this.scrollPane.scrollRectToVisible(new Rectangle(0, this.scrollPane.getHeight() - 2, 1, 1));
+        move.add(notation);
+        addMove2Table(notation);
+        scrollPane.scrollRectToVisible(new Rectangle(0, scrollPane.getHeight() - 2, 1, 1));
 
         if (registerInHistory)
         {
-            this.moveBackStack.add(new Move(new Square(begin), new Square(end), begin.piece, end.piece, castlingMove, wasEnPassant, promotedPiece));
+            moveBackStack.add(action);
         }
+    }
+
+    private String formatMove(Move action)
+    {
+        Player mover = action.getMovedPiece().player;
+        String notation = action.getMovedPiece().symbol + formatSquare(action.getFrom())
+                + (action.getTakenPiece() == null ? "-" : "x") + formatSquare(action.getTo());
+        if (action.wasEnPassant())
+        {
+            notation += "(e.p)";
+        }
+        if (game.chessboard.isThreePlayer())
+        {
+            if (game.chessboard.checksAnOpponent(mover))
+            {
+                notation += "+";
+            }
+        }
+        else
+        {
+            Player.colors opponent = mover.color == Player.colors.white ? Player.colors.black : Player.colors.white;
+            if (game.chessboard.isKingInCheck(opponent))
+            {
+                notation += game.chessboard.getKingStatus(opponent) == 1 ? "#" : "+";
+            }
+        }
+        return notation;
+    }
+
+    private String formatSquare(Square square)
+    {
+        if (game.settings.isUpsideDown())
+        {
+            return Character.toString((char) ('a' + Chessboard.bottom - square.pozX)) + (square.pozY + 1);
+        }
+        return Character.toString((char) ('a' + square.pozX)) + (8 - square.pozY);
     }
 
     public void clearMoveForwardStack()

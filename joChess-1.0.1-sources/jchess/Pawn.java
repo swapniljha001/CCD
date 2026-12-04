@@ -129,18 +129,9 @@ public class Pawn extends Piece
 
         for (Square target : attackSquares())
         {
-            if (target.piece != null)
+            if (target.piece != null || chessboard.enPassantCapture(square, target) != null)
             {
                 addIfKingSafe(moves, target);
-            }
-            else if (!chessboard.isThreePlayer() && chessboard.twoSquareMovedPawn != null)
-            {
-                Pawn vulnerable = chessboard.twoSquareMovedPawn;
-                Square beside = chessboard.getSquareAt(target.pozX, square.pozY);
-                if (beside.piece == vulnerable && vulnerable.player != player)
-                {
-                    addIfKingSafe(moves, target);
-                }
             }
         }
         return moves;
