@@ -82,6 +82,7 @@ public class Chessboard extends JPanel
     private Settings settings;
     private final Map<Player.colors, King> kings = new EnumMap<Player.colors, King>(Player.colors.class);
     private Pawn twoSquareMovedPawn;
+    private boolean legacyRegionalReplay;
     private Moves moves_history;
     private BoardSetup boardSetup;
     private BoardSetup initialRegionalSetup;
@@ -301,6 +302,26 @@ public class Chessboard extends JPanel
         return getSquareAt(origin.getRegion(), origin.pozX + fileDelta, origin.pozY + rankDelta);
     }
 
+    List<BoardTopology.Step> steps(Square from, int fileDelta, int rankDelta)
+    {
+        return topology.step(from.getRegion(), from.pozX, from.pozY, fileDelta, rankDelta, usesRegionalMovement());
+    }
+
+    Square squareAt(BoardTopology.Step step)
+    {
+        return getSquareAt(step.region, step.file, step.rank);
+    }
+
+    boolean usesRegionalMovement()
+    {
+        return isThreePlayer() && !legacyRegionalReplay;
+    }
+
+    void setLegacyRegionalReplay(boolean legacyRegionalReplay)
+    {
+        this.legacyRegionalReplay = legacyRegionalReplay;
+    }
+
     boolean isThreePlayer()
     {
         return topology == BoardTopology.THREE_PLAYER;
@@ -414,7 +435,8 @@ public class Chessboard extends JPanel
     public boolean isKingSafeAfterMove(Square from, Square to)
     {
         if (!isBoardSquare(from) || !isBoardSquare(to) || from == to
-                || from.piece == null || !canOccupy(to, from.piece.player))
+                || from.piece == null || !canOccupy(to, from.piece.player)
+                || (isThreePlayer() && !hasKing(from.piece.player)))
         {
             return false;
         }
@@ -507,7 +529,7 @@ public class Chessboard extends JPanel
 
     void recordStalemate(Player player)
     {
-        Move action = Move.stalemate(getPlacedKing(player.color).square);
+        Move action = Move.stalemate(getPlacedKing(player.color).square, legacyRegionalReplay);
         applyMove(action, liveSquare(action.getFrom()), null);
         moves_history.clearMoveForwardStack();
         moves_history.addMove(action, true);
@@ -681,7 +703,8 @@ public class Chessboard extends JPanel
     void move(Square begin, Square end, boolean refresh, boolean clearForwardHistory, PromotionChooser chooser)
     {
         if (!isBoardSquare(begin) || !isBoardSquare(end) || begin.piece == null
-                || !canOccupy(end, begin.piece.player))
+                || !canOccupy(end, begin.piece.player)
+                || (isThreePlayer() && !hasKing(begin.piece.player)))
         {
             throw new IllegalArgumentException("Invalid move squares");
         }
@@ -706,7 +729,7 @@ public class Chessboard extends JPanel
             }
         }
 
-        Move move = new Move(begin, end, castle, enPassantCapture(begin, end), promoted);
+        Move move = new Move(begin, end, castle, enPassantCapture(begin, end), promoted, legacyRegionalReplay);
         applyMove(move, begin, end);
         if (clearForwardHistory)
         {

@@ -36,7 +36,8 @@ import java.util.Properties;
  */
 final class GameFileService
 {
-    private static final String REGIONAL_FORMAT = "JChess three-player save v1";
+    private static final String REGIONAL_FORMAT = "JChess three-player save v2";
+    private static final String PRE_SEAM_FORMAT = "JChess three-player save v1";
 
     private GameFileService()
     {
@@ -87,6 +88,8 @@ final class GameFileService
                     + piece.region + "," + piece.x + "," + piece.y);
         }
         data.setProperty("actions", Integer.toString(timeline.size()));
+        long legacyActions = timeline.stream().filter(action -> action.legacyRegionalRules).count();
+        data.setProperty("legacyActions", Long.toString(legacyActions));
         for (int i = 0; i < timeline.size(); i++)
         {
             Move action = timeline.get(i);
@@ -122,12 +125,14 @@ final class GameFileService
         Properties data = new Properties();
         try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8))
         {
-            if (!("#" + REGIONAL_FORMAT).equals(reader.readLine()))
+            String header = reader.readLine();
+            boolean preSeamFormat = ("#" + PRE_SEAM_FORMAT).equals(header);
+            if (!preSeamFormat && !("#" + REGIONAL_FORMAT).equals(header))
             {
                 throw new IOException("Expected a three-player JChess save. Legacy two-player saves are unsupported here.");
             }
             data.load(reader);
-            return readRegional(data);
+            return readRegional(data, preSeamFormat);
         }
         catch (IllegalArgumentException exc)
         {
@@ -135,7 +140,7 @@ final class GameFileService
         }
     }
 
-    private static RegionalGameRecord readRegional(Properties data)
+    private static RegionalGameRecord readRegional(Properties data, boolean preSeamFormat)
     {
         String[] names = {required(data, "name.0"), required(data, "name.1"), required(data, "name.2")};
         Player.colors starter = Player.colors.valueOf(required(data, "starter"));
@@ -177,7 +182,12 @@ final class GameFileService
         {
             throw new IllegalArgumentException("Invalid action cursor");
         }
-        return new RegionalGameRecord(names, starter, setup, actions, cursor);
+        int legacyActions = preSeamFormat ? actionCount : count(data, "legacyActions");
+        if (legacyActions > actionCount)
+        {
+            throw new IllegalArgumentException("Invalid legacy action count");
+        }
+        return new RegionalGameRecord(names, starter, setup, actions, cursor, legacyActions);
     }
 
     private static String coordinates(Square square)
@@ -229,14 +239,17 @@ final class GameFileService
         final BoardSetup setup;
         final List<SavedAction> actions;
         final int cursor;
+        final int legacyActions;
 
-        RegionalGameRecord(String[] names, Player.colors starter, BoardSetup setup, List<SavedAction> actions, int cursor)
+        RegionalGameRecord(String[] names, Player.colors starter, BoardSetup setup, List<SavedAction> actions,
+                int cursor, int legacyActions)
         {
             this.names = names;
             this.starter = starter;
             this.setup = setup;
             this.actions = actions;
             this.cursor = cursor;
+            this.legacyActions = legacyActions;
         }
     }
 

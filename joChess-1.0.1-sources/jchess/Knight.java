@@ -65,10 +65,28 @@ public class Knight extends Piece
     ArrayList<Square> attackSquares()
     {
         ArrayList<Square> squares = new ArrayList<Square>();
-        for (int[] jump : JUMPS)
+        if (square != null)
         {
-            addStep(squares, jump[0], jump[1]);
+            for (int[] jump : JUMPS)
+            {
+                int file = Integer.signum(jump[0]);
+                int rank = Integer.signum(jump[1]);
+                int straightFile = Math.abs(jump[0]) == 2 ? file : 0;
+                int straightRank = Math.abs(jump[1]) == 2 ? rank : 0;
+                addJump(squares, straightFile, straightRank, file, rank);
+                addJump(squares, file, rank, straightFile, straightRank);
+            }
         }
         return squares;
+    }
+
+    private void addJump(ArrayList<Square> squares, int firstFile, int firstRank, int lastFile, int lastRank)
+    {
+        // Both orders of the axial and diagonal legs can reach a seam. A jump ignores the intermediate piece.
+        for (BoardTopology.Step first : chessboard.steps(square, firstFile, firstRank))
+        {
+            int direction = first.region == square.getRegion() ? 1 : -1;
+            addStep(squares, chessboard.squareAt(first), direction * lastFile, direction * lastRank);
+        }
     }
 }

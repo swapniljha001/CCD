@@ -32,8 +32,10 @@ class Move
     private final castling castlingMove;
     private final boolean wasPawnTwoFieldsMove;
     final boolean pieceHadMoved;
+    final boolean legacyRegionalRules;
 
-    Move(Square from, Square to, castling castlingMove, Square enPassantCapture, Piece promotedPiece)
+    Move(Square from, Square to, castling castlingMove, Square enPassantCapture, Piece promotedPiece,
+            boolean legacyRegionalRules)
     {
         this.from = new Square(from);
         this.to = to == null ? null : new Square(to);
@@ -42,16 +44,17 @@ class Move
         this.enPassantCapture = enPassantCapture;
         this.castlingMove = castlingMove;
         this.promotedTo = promotedPiece;
-        this.wasPawnTwoFieldsMove = movedPiece instanceof Pawn && promotedPiece == null
+        this.legacyRegionalRules = legacyRegionalRules;
+        this.wasPawnTwoFieldsMove = to != null && movedPiece instanceof Pawn && promotedPiece == null
                 && from.getRegion() == to.getRegion() && from.pozX == to.pozX
                 && Math.abs(to.pozY - from.pozY) == 2;
         this.pieceHadMoved = movedPiece instanceof King && ((King) movedPiece).wasMotion
                 || movedPiece instanceof Rook && ((Rook) movedPiece).wasMotion;
     }
 
-    static Move stalemate(Square kingSquare)
+    static Move stalemate(Square kingSquare, boolean legacyRegionalRules)
     {
-        return new Move(kingSquare, null, castling.none, null, null);
+        return new Move(kingSquare, null, castling.none, null, null, legacyRegionalRules);
     }
 
     boolean isStalemate()

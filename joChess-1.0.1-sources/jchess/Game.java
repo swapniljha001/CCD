@@ -180,8 +180,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         loaded.startGame(record.starter);
         try
         {
-            for (GameFileService.SavedAction action : record.actions)
+            for (int index = 0; index < record.actions.size(); index++)
             {
+                loaded.chessboard.setLegacyRegionalReplay(index < record.legacyActions);
+                GameFileService.SavedAction action = record.actions.get(index);
                 Square from = loaded.resolve(action.from);
                 if (action.to == null)
                 {
@@ -189,9 +191,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
                     {
                         throw new IllegalStateException("Invalid stalemate action");
                     }
-                    loaded.eliminateStalematedPlayer();
+                    loaded.recordStalemate();
+                    loaded.advanceTurn(false);
                 }
-                else if (!loaded.playMove(from, loaded.resolve(action.to)))
+                else if (!loaded.playMove(from, loaded.resolve(action.to), false, false))
                 {
                     throw new IllegalStateException("Illegal saved move");
                 }
@@ -208,6 +211,11 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             throw new IOException("Invalid three-player move history.", exc);
         }
+        finally
+        {
+            loaded.chessboard.setLegacyRegionalReplay(false);
+        }
+        loaded.updateRegionalStatus();
         return loaded;
     }
 
@@ -283,6 +291,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         }
         activePlayer = startingPlayer;
         blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
+        if (chessboard.isThreePlayer() && savedStarter == null)
+        {
+            resolveIncomingTurn(true);
+        }
         updateRegionalStatus();
         chessboard.repaint();
         repaint();
@@ -387,49 +399,52 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     public void nextMove()
     {
-        if (winner != null)
+        advanceTurn(true);
+    }
+
+    private void advanceTurn(boolean detectStalemate)
+    {
+        if (winner == null)
         {
-            return;
-        }
-        switchActive();
-        if (chessboard.isThreePlayer())
-        {
-            if (chessboard.activePlayerCount() == 1)
+            switchActive();
+            if (chessboard.isThreePlayer())
             {
-                winner = activePlayer;
-                blockedChessboard = true;
+                resolveIncomingTurn(detectStalemate);
             }
-        }
-        else
-        {
-            blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
+            else
+            {
+                blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
+            }
         }
         updateRegionalStatus();
     }
 
-    /** Applies a confirmed stalemate. Continuation awaits the rules for the retained pieces. */
-    void eliminateStalematedPlayer()
+    private void resolveIncomingTurn(boolean detectStalemate)
     {
-        if (!chessboard.isThreePlayer() || blockedChessboard || chessboard.activePlayerCount() < 2)
+        while (detectStalemate && chessboard.activePlayerCount() > 1 && isActivePlayerStalemated())
         {
-            throw new IllegalStateException("An active three-player turn is required");
+            chessboard.recordStalemate(activePlayer);
+            switchActive();
         }
-        if (chessboard.getKingStatus(activePlayer.color) != 2)
+        if (chessboard.activePlayerCount() == 1)
+        {
+            winner = activePlayer;
+            blockedChessboard = true;
+        }
+    }
+
+    private boolean isActivePlayerStalemated()
+    {
+        return !chessboard.isKingInCheck(activePlayer.color) && !chessboard.hasLegalMove(activePlayer);
+    }
+
+    private void recordStalemate()
+    {
+        if (blockedChessboard || chessboard.activePlayerCount() < 2 || !isActivePlayerStalemated())
         {
             throw new IllegalStateException("The active player is not stalemated");
         }
         chessboard.recordStalemate(activePlayer);
-        completeRegionalAction(true);
-    }
-
-    private void completeRegionalAction(boolean stalemate)
-    {
-        nextMove();
-        if (stalemate)
-        {
-            blockedChessboard = true;
-            updateRegionalStatus();
-        }
     }
 
     /** Validates and applies a move received with classic board coordinates. */
@@ -440,10 +455,10 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
     boolean playMove(Square from, Square to)
     {
-        return playMove(from, to, false);
+        return playMove(from, to, false, true);
     }
 
-    private boolean playMove(Square from, Square to, boolean sendToNetwork)
+    private boolean playMove(Square from, Square to, boolean sendToNetwork, boolean detectStalemate)
     {
         if ((chessboard.isThreePlayer() && blockedChessboard)
                 || !chessboard.isBoardSquare(from) || !chessboard.isBoardSquare(to)
@@ -457,7 +472,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
             client.sendMove(from.pozX, from.pozY, to.pozX, to.pozY);
         }
         chessboard.move(from, to);
-        nextMove();
+        advanceTurn(detectStalemate);
         return true;
     }
 
@@ -547,7 +562,8 @@ public class Game extends JPanel implements MouseListener, ComponentListener
             {
                 return false;
             }
-            completeRegionalAction(next.isStalemate());
+            // Redo replays the recorded action. Any resulting elimination has its own history entry.
+            advanceTurn(false);
             return true;
         }
         boolean status = chessboard.redo();
@@ -601,7 +617,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
             {
                 chessboard.select(square);
             }
-            else if (playMove(chessboard.activeSquare, square, settings.getGameType() == Settings.gameTypes.network)
+            else if (playMove(chessboard.activeSquare, square, settings.getGameType() == Settings.gameTypes.network, true)
                     && !chessboard.isThreePlayer())
             {
                 switch (chessboard.getKingStatus(activePlayer.color))

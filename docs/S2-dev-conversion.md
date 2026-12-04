@@ -4,9 +4,8 @@
 - **Team rules** [S1 Three-Player Chess Rules](three-player-rules.md), D1–D4, with the Issue #12 clarifications that specify three 8×4 regions and retention of non-king pieces after stalemate.
 - **Java target** Java 8 compiler and runtime. Step 1 used Oracle JDK 21.0.2 with Maven 3.9.16 and `--release 8`.
 - **Open decisions**
-  - Movement across the drawn seams and central junction, including cell transitions, pawn heading and promotion edges.
-  - Whether retained pieces can attack or be captured, which checkmate removal rule applies under D3, and what happens to a resigning player's non-king pieces under D4.
-  - The en passant window when the next player moves or is eliminated, handling old two-player saves, and automatic draw rules.
+  - Regional promotion destinations and en passant eligibility when the next player moves, is skipped, or is eliminated.
+  - The removal policy for a checkmated or resigning player, legacy two-player imports, and automatic draw rules.
 
 Issue #12 originally described an import. The revised scope converts the game and build already in DEV.
 
@@ -137,7 +136,7 @@ At `774e6cc`, New Game used the classic two-player local setup. Swing painted an
 
 ### Available rules and remaining decisions
 
-Local New Game starts three human players with standard pieces, a randomly chosen starter, and clockwise turns. Pieces can use ordinary moves and opening pawn double steps within their current region, and players can castle on a clear and safe home rank. The board highlights check and legal destinations under the current rules. All inter-region moves and attacks remain disabled at the three shared seams and the central junction. The photo defines the visual layout and leaves those movements open. Regional promotion, en passant and automatic elimination remain pending. The result-restoration tests use prepared positions and a confirmed stalemate.
+At the end of Step 4, local New Game started three human players with standard pieces, a randomly chosen starter, and clockwise turns. Pieces could move within their region and castle on a clear and safe home rank. The photo supplied the visual layout. Step 5 records the subsequent confirmation of seam movement and automatic stalemate.
 
 **Legacy two-player saves.** Import compatibility remains undecided. The three-player Load action gives an explicit error for a legacy file. DEV's legacy file-service methods and their tests remain available. The existing classic network path was outside the local conversion.
 
@@ -152,3 +151,34 @@ Local New Game starts three human players with standard pieces, a randomly chose
 | `test-output/step4/PreRevisionSaveLocalCheck.java` | Four pre-revision three-player saves restored successfully. The check verified the saved cursor and redo, Neutral's castling in region 2, the paused state, and the winner. |
 | `test-output/step3/SpecialMovesLocalTest.java` | All 11 earlier local-only special-move checks passed against the packaged classes. |
 | Inspect `target/MyOpenChess-standalone.jar` | All 74 application classes have major version 52. The Swing tests ran on JDK 21.0.2. Java 8 runtime execution and CI for Step 4 await verification. |
+
+## Step 5 · Cross-region play, stalemate, and merge request verification
+
+### DEV comparison
+
+GitLab reported `refs/heads/DEV` at `c3669dc9765ff055be006efa029d2383d435eeb9`, matching `origin/DEV` and the merge base of `d8823e133d155b39bed173850949d9e04ca868b6`. The proposed branch comparison with `--ignore-space-at-eol` covers 23 files, all Java sources or this record. The tracked `tests/` tree matches DEV exactly. The comparison contains no IDE metadata, ZIPs, `test-output/`, or generated build files. The four existing commits are `ba50dcb`, `13a7420`, `774e6cc`, and `d8823e1`. Cross-region play, automatic stalemate, and their verification form the proposed fifth commit.
+
+The Swing New Game flow instantiates DEV's `Game` with the regional board. `Chessboard.getSquare` resolves a polygon hit to a live `Square`, and `Game.mousePressed` calls `Game.playMove`. It validates the active owner and the piece's legal destinations, then calls `Chessboard.move`. That method applies the move and records it through `Moves.addMove` before `Game` advances the turn. The three-player save loader replays the same move path. The JAR still enters through `jchess.JChessApp`.
+
+### Confirmed rules and history
+
+- **Seams.** At rank 4, files a–d lead to the next region in White → Black → Neutral order, and e–h lead to the previous region. Files pair as a↔h, b↔g, c↔f, and d↔e. Both local movement components reverse on crossing. For example, a rook can follow White c3 → White c4 → Black f4 → Black f3. It stops at the first occupied cell and can capture an opposing non-king piece there.
+- **Center.** The diagonal from d4 through the center can reach d4 in either neighboring region. The e4 diagonal similarly branches to both other e4 cells. An occupied cell stops its branch independently. Sliding pieces, king steps, pawn advances and attacks, and the axial and diagonal legs of knight jumps use the same `BoardTopology` transitions. A crossed pawn continues toward the opponent region's outer rank.
+- **Automatic stalemate.** At the start of a turn, a safe king and no legal moves eliminate the incoming player. Their king is removed and the remaining pieces stay on their cells. The retained pieces block rays and can be captured by either active player. They no longer contribute attacks. The game checks the next surviving player in clockwise order, with threats recalculated from the remaining active sides, and awards the win when one king remains.
+- **History and saves.** A stalemate removal is a separate action following the triggering move. Undo or Redo can step across either action, and a save restores the exact history cursor, including an elimination still available for redo. The v2 save format stores how much of an imported v1 timeline was played under the old within-region movement rules so that it remains replayable after re-saving. Live play after loading uses the confirmed rules.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Clean tracked-only package | Copied the 181 tracked paths with the proposed production edits into a clean directory, excluding every local test. Ran `mvn --batch-mode --no-transfer-progress clean package` using Maven 3.9.16 and Oracle JDK 21.0.2 on arm64 macOS with display access. All 10 DEV-tracked Surefire tests passed with zero failures, errors or skips, including the Swing promotion-window test. All 10 standalone checks in the tracked `BoardSetupTest` also passed. |
+| CI artifact and Java target | The build created a nonempty `target/MyOpenChess-standalone.jar`, matching the path in `.gitlab-ci.yml`. The POM compiles with `--release 8`. All 75 application classes have class-file major version 52, and the 121 bundled library classes have major version 49. The manifest declares `Java-Version: 8` and `Main-Class: jchess.JChessApp`. A GitLab runner result for this revision has yet to be verified. |
+| Standalone JAR from an empty directory | Launched the clean artifact with `java -jar` from an initially empty directory. A temporary Java agent drove the Swing menus, board clicks and file dialogs. New Game showed 96 hit targets. A pawn advanced from its standard starting square, crossed a seam after clockwise turn changes, and survived Undo and Redo. Save and Load restored its crossed position, original starter, current player, history, and game status. Oracle Java `21.0.2+13-LTS-58` ran the JAR. A Java 8 runtime was unavailable locally. |
+| Local-only regression checks | All 42 JUnit tests passed against the clean JAR. They covered 24 directed rook crossings across all three seams, cross-region capture and check, both center branches in all three regions, neutralization and capture of retained pieces, victory, and undo/redo and save/load across a seam move and elimination. Swing also verified all 96 cells and a legal seam click at 800×600 and 1080×810. Four pre-seam three-player saves restored the cursor and redo, castling, an elimination with continued play, and a winner. |
+
+### Rules pending team decisions
+
+- **Regional promotion.** Confirm which opposing edge squares trigger promotion.
+- **Regional en passant.** Confirm the eligible active turn and what happens if the next player declines, is skipped, or is eliminated.
+- **Checkmate.** Check and mate can be identified. Confirm the removal policy for a checkmated player and their pieces before enabling automatic mate elimination.
+- **Resignation.** Confirm how the resigning player's remaining pieces are handled before applying regional resignation.

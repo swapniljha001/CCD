@@ -173,10 +173,17 @@ public abstract class Piece
         }
     }
 
-    protected void addStep(ArrayList<Square> squares, int fileDelta, int rankDelta)
+    protected void addStep(ArrayList<Square> squares, Square from, int fileDelta, int rankDelta)
     {
-        Square target = chessboard.offset(square, fileDelta, rankDelta);
-        if (target != null)
+        for (BoardTopology.Step step : chessboard.steps(from, fileDelta, rankDelta))
+        {
+            addDestination(squares, chessboard.squareAt(step));
+        }
+    }
+
+    protected void addDestination(ArrayList<Square> squares, Square target)
+    {
+        if (!squares.contains(target))
         {
             squares.add(target);
         }
@@ -200,15 +207,22 @@ public abstract class Piece
 
     private void addRay(ArrayList<Square> squares, int fileDelta, int rankDelta)
     {
-        Square target = chessboard.offset(square, fileDelta, rankDelta);
-        while (target != null)
+        if (square != null)
         {
-            squares.add(target);
-            if (target.piece != null)
+            extendRay(squares, square, fileDelta, rankDelta);
+        }
+    }
+
+    private void extendRay(ArrayList<Square> squares, Square from, int fileDelta, int rankDelta)
+    {
+        for (BoardTopology.Step step : chessboard.steps(from, fileDelta, rankDelta))
+        {
+            Square target = chessboard.squareAt(step);
+            addDestination(squares, target);
+            if (target.piece == null)
             {
-                break;
+                extendRay(squares, target, step.fileDelta, step.rankDelta);
             }
-            target = chessboard.offset(target, fileDelta, rankDelta);
         }
     }
 

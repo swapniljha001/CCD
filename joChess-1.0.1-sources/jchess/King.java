@@ -76,13 +76,17 @@ public class King extends Piece
     ArrayList<Square> attackSquares()
     {
         ArrayList<Square> squares = new ArrayList<Square>();
+        if (square == null)
+        {
+            return squares;
+        }
         for (int file = -1; file <= 1; file++)
         {
             for (int rank = -1; rank <= 1; rank++)
             {
                 if (file != 0 || rank != 0)
                 {
-                    addStep(squares, file, rank);
+                    addStep(squares, square, file, rank);
                 }
             }
         }

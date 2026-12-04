@@ -96,9 +96,12 @@ public class Pawn extends Piece
     ArrayList<Square> attackSquares()
     {
         ArrayList<Square> squares = new ArrayList<Square>();
-        int direction = player.pawnDirection();
-        addStep(squares, -1, direction);
-        addStep(squares, 1, direction);
+        if (square != null)
+        {
+            int direction = forwardDirection();
+            addStep(squares, square, -1, direction);
+            addStep(squares, square, 1, direction);
+        }
         return squares;
     }
 
@@ -111,18 +114,21 @@ public class Pawn extends Piece
             return moves;
         }
 
-        int direction = player.pawnDirection();
-        Square forward = chessboard.offset(square, 0, direction);
-        if (forward != null && forward.piece == null)
+        int direction = forwardDirection();
+        for (BoardTopology.Step step : chessboard.steps(square, 0, direction))
         {
-            addIfKingSafe(moves, forward);
-            int homeRank = player.goDown ? 1 : 6;
-            if (square.pozY == homeRank && (!chessboard.isThreePlayer() || square.getRegion() == player.homeRegion))
+            Square forward = chessboard.squareAt(step);
+            if (forward.piece == null)
             {
-                Square doubleStep = chessboard.offset(forward, 0, direction);
-                if (doubleStep != null && doubleStep.piece == null)
+                addIfKingSafe(moves, forward);
+                int homeRank = player.goDown ? 1 : 6;
+                if (square.pozY == homeRank && (!chessboard.isThreePlayer() || square.getRegion() == player.homeRegion))
                 {
-                    addIfKingSafe(moves, doubleStep);
+                    Square doubleStep = chessboard.offset(forward, 0, direction);
+                    if (doubleStep != null && doubleStep.piece == null)
+                    {
+                        addIfKingSafe(moves, doubleStep);
+                    }
                 }
             }
         }
@@ -135,6 +141,13 @@ public class Pawn extends Piece
             }
         }
         return moves;
+    }
+
+    private int forwardDirection()
+    {
+        // After crossing from its home region a pawn faces the opposing outer edge.
+        return chessboard.usesRegionalMovement() && square.getRegion() != player.homeRegion
+                ? -player.pawnDirection() : player.pawnDirection();
     }
 
     void promote(Piece newPiece)
