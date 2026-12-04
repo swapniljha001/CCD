@@ -4,7 +4,7 @@
 - **Team rules** [S1 Three-Player Chess Rules](three-player-rules.md), D1–D4, with the Issue #12 clarifications that specify three 8×4 regions and retention of non-king pieces after stalemate.
 - **Java target** Java 8 compiler and runtime. Step 1 used Oracle JDK 21.0.2 with Maven 3.9.16 and `--release 8`.
 - **Open decisions**
-  - Seam pairings, direction changes and center transitions, including pawn heading and promotion edges.
+  - Movement across the drawn seams and central junction, including cell transitions, pawn heading and promotion edges.
   - Whether retained pieces can attack or be captured, which checkmate removal rule applies under D3, and what happens to a resigning player's non-king pieces under D4.
   - The en passant window when the next player moves or is eliminated, handling old two-player saves, and automatic draw rules.
 
@@ -119,3 +119,36 @@ New Game menu integration, regional turn restoration for undo/redo, and save/loa
 | `jchess.BoardSetupTest` standalone entry point | All 10 DEV-tracked setup checks passed. |
 | `test-output/step3/SpecialMovesLocalTest.java` | All 11 new local-only JUnit checks passed against the packaged classes. They cover both castles in all three regions, attacks from either opponent, one history action with undo and redo, en passant safety and expiry, promotion choices and rejection, and the unconfirmed regional promotion edge. The source and class files are under the existing ignored `test-output/` directory. |
 | Inspect `target/MyOpenChess-standalone.jar` | All 70 application classes have major version 52. Java 8 runtime execution and CI for Step 3 await verification. |
+
+## Step 4 · Swing play, history, and saves
+
+### Before
+
+At `774e6cc`, New Game used the classic two-player local setup. Swing painted and hit-tested the 8×8 board. Regional undo advanced the turn instead of restoring the mover, and the text save only carried two names and classic move notation.
+
+### After
+
+| Files under `joChess-1.0.1-sources/jchess/` | Change |
+| --- | --- |
+| `DrawLocalSettings.java`, `NewGameWindow.java`, `JChessView.java`, `JChessTabbedPane.java` | New Game opens on local play with three editable names. Start opens and selects a regional `Game` tab. Save and Load use the existing Swing file choosers. The tab strip tolerates the platform withholding a tab's bounds while laying out the tabs. |
+| `RegionalBoardGeometry.java`, `Chessboard.java`, `Game.java` | The reference photo supplies the top-down layout for the 96 live squares. Three 8×4 regions meet in a connected Y, with White at the bottom, Black upper left, and Neutral upper right. Neighboring arms share exact seam vertices and the board geometry repeats every 120 degrees. Java2D uses the same cell polygons for drawing, hit testing, selection and move highlights. The circular surround has no playable cells. Piece sprites stay upright and their blue, red and green bases distinguish the three owners. Clicks still reach `Game.playMove`, and the region, file, rank and player IDs remain stable in saves and history. The sidebar reports the starter, current player, check, paused play, eliminations and winner when applicable. |
+| `Move.java`, `Moves.java`, `Chessboard.java`, `Game.java` | Show one history row per action with the acting player and region-qualified coordinates. Castling remains one action. Undo restores the mover and any changed player status, and redo advances to the next surviving player. A confirmed stalemate is a reversible history action that removes the king and retains the other pieces. Rewind uses the same turn restoration. |
+| `GameFileService.java`, `Game.java` | Save player names, initial placement, original starter, the complete action list, and the current history cursor in a versioned UTF-8 format. On load, replay with the existing move validation and undo back to the cursor. This reconstructs the board, turn, eliminations and result, including actions still available for redo. The new tab is added only after the history has been validated. |
+
+### Available rules and remaining decisions
+
+Local New Game starts three human players with standard pieces, a randomly chosen starter, and clockwise turns. Pieces can use ordinary moves and opening pawn double steps within their current region, and players can castle on a clear and safe home rank. The board highlights check and legal destinations under the current rules. All inter-region moves and attacks remain disabled at the three shared seams and the central junction. The photo defines the visual layout and leaves those movements open. Regional promotion, en passant and automatic elimination remain pending. The result-restoration tests use prepared positions and a confirmed stalemate.
+
+**Legacy two-player saves.** Import compatibility remains undecided. The three-player Load action gives an explicit error for a legacy file. DEV's legacy file-service methods and their tests remain available. The existing classic network path was outside the local conversion.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| `mvn --batch-mode --no-transfer-progress -Dsurefire.timeout=60 clean package` | Maven 3.9.16 with Oracle JDK 21.0.2 and `--release 8`. The display-enabled build passed all 26 Surefire tests with zero failures, errors or skips. This includes 10 DEV-tracked JUnit tests and 16 previously local-only board and game tests. |
+| `jchess.BoardSetupTest` standalone entry point | All 10 DEV-tracked setup checks passed. The tracked `tests/` tree matches `origin/DEV`. |
+| `test-output/step4/RegionalBoardGeometryLocalTest.java` | Two local-only checks passed. They verified all 96 polygon IDs, 120-degree rotational symmetry, four shared edges per neighboring region pair, and a playable center. |
+| `test-output/step4/Step4SwingLocalTest.java` | Five local-only tests passed against the packaged app. At window sizes 800×600 and 1080×810, they verified all 96 rendered cells and hit targets, continuous paint along all seams and at the center, ignored surround clicks, and rejection of a move across a shared edge. They also exercised the New Game menu, legal movement, turn advancement, Undo, Redo, Rewind, Save and Load, and single-action castling. |
+| `test-output/step4/PreRevisionSaveLocalCheck.java` | Four pre-revision three-player saves restored successfully. The check verified the saved cursor and redo, Neutral's castling in region 2, the paused state, and the winner. |
+| `test-output/step3/SpecialMovesLocalTest.java` | All 11 earlier local-only special-move checks passed against the packaged classes. |
+| Inspect `target/MyOpenChess-standalone.jar` | All 74 application classes have major version 52. The Swing tests ran on JDK 21.0.2. Java 8 runtime execution and CI for Step 4 await verification. |

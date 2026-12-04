@@ -27,6 +27,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.io.File;
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.awt.event.ComponentListener;
 import java.util.Arrays;
 import java.util.List;
@@ -48,6 +49,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     private Player winner;
     private List<Player> clockwisePlayers;
     private final Random random;
+    private final JLabel regionalStatus = new JLabel();
     public GameClock gameClock;
     public Client client;
     public Moves moves;
@@ -62,7 +64,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     {
         this.random = random;
         this.setLayout(null);
-        this.moves = new Moves(this);
+        this.moves = new Moves(this, topology);
         settings = new Settings();
         chessboard = new Chessboard(this.settings, this.moves, topology);
         chessboard.setVisible(true);
@@ -88,7 +90,25 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
         this.blockedChessboard = false;
         this.setLayout(null);
-        this.addComponentListener(this);
+        if (chessboard.isThreePlayer())
+        {
+            setLayout(new BorderLayout(8, 0));
+            remove(gameClock);
+            JPanel sidebar = new JPanel(new BorderLayout(0, 8));
+            sidebar.setBorder(BorderFactory.createEmptyBorder(12, 0, 12, 12));
+            regionalStatus.setName("regionalStatus");
+            regionalStatus.setVerticalAlignment(SwingConstants.TOP);
+            sidebar.add(regionalStatus, BorderLayout.NORTH);
+            sidebar.add(movesHistory, BorderLayout.CENTER);
+            sidebar.setPreferredSize(new Dimension(222, 380));
+            chessboard.setPreferredSize(new Dimension(640, 430));
+            add(chessboard, BorderLayout.CENTER);
+            add(sidebar, BorderLayout.EAST);
+        }
+        else
+        {
+            addComponentListener(this);
+        }
         this.setDoubleBuffered(true);
     }
 
@@ -99,8 +119,16 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     {
         try
         {
-            GameFileService.save(path, this.settings.getPlayerWhite().name,
-                    this.settings.getPlayerBlack().name, this.moves.getMovesInString());
+            if (chessboard.isThreePlayer())
+            {
+                GameFileService.saveRegional(path, clockwisePlayers, startingPlayer, chessboard.getInitialRegionalSetup(),
+                        moves.timeline(), moves.appliedActionCount());
+            }
+            else
+            {
+                GameFileService.save(path, settings.getPlayerWhite().name, settings.getPlayerBlack().name,
+                        moves.getMovesInString());
+            }
         }
         catch (java.io.IOException exc)
         {
@@ -130,36 +158,75 @@ public class Game extends JPanel implements MouseListener, ComponentListener
     }*/
     static public void loadGame(File file)
     {
-        GameFileService.GameRecord record;
         try
         {
-            record = GameFileService.load(file);
+            Game loaded = readSavedGame(file);
+            JChessApp.jcv.showLocalGame(loaded);
         }
-        catch (java.io.IOException exc)
+        catch (IOException exc)
         {
-            System.out.println("Something wrong reading file: " + exc);
-            return;
+            JOptionPane.showMessageDialog(JChessApp.jcv.getFrame(), exc.getMessage(), "Load game",
+                    JOptionPane.ERROR_MESSAGE);
         }
-        catch (ReadGameError err)
-        {
-            System.out.println("Error reading file: " + err);
-            return;
-        }
-        Game newGUI = JChessApp.jcv.addNewTab(record.whiteName + " vs. " + record.blackName);
-        Settings locSetts = newGUI.settings;
-        locSetts.getPlayerBlack().name = record.blackName;
-        locSetts.getPlayerWhite().name = record.whiteName;
-        locSetts.getPlayerBlack().setType(Player.playerTypes.localUser);
-        locSetts.getPlayerWhite().setType(Player.playerTypes.localUser);
-        locSetts.setGameMode(Settings.gameModes.loadGame);
-        locSetts.setGameType(Settings.gameTypes.local);
+    }
 
-        newGUI.newGame();
-        newGUI.blockedChessboard = true;
-        newGUI.moves.setMoves(record.moves);
-        newGUI.blockedChessboard = false;
-        newGUI.chessboard.repaint();
-        //newGUI.chessboard.draw();
+    static Game readSavedGame(File file) throws IOException
+    {
+        GameFileService.RegionalGameRecord record = GameFileService.loadRegional(file);
+        Game loaded = new Game(BoardTopology.THREE_PLAYER, new Random());
+        loaded.setLocalNames(record.names);
+        loaded.settings.setGameMode(Settings.gameModes.loadGame);
+        loaded.chessboard.setBoardSetup(record.setup);
+        loaded.startGame(record.starter);
+        try
+        {
+            for (GameFileService.SavedAction action : record.actions)
+            {
+                Square from = loaded.resolve(action.from);
+                if (action.to == null)
+                {
+                    if (!(from.piece instanceof King) || from.piece.player != loaded.getActivePlayer())
+                    {
+                        throw new IllegalStateException("Invalid stalemate action");
+                    }
+                    loaded.eliminateStalematedPlayer();
+                }
+                else if (!loaded.playMove(from, loaded.resolve(action.to)))
+                {
+                    throw new IllegalStateException("Illegal saved move");
+                }
+            }
+            for (int i = record.actions.size(); i > record.cursor; i--)
+            {
+                if (!loaded.undo())
+                {
+                    throw new IllegalStateException("Invalid history cursor");
+                }
+            }
+        }
+        catch (IllegalStateException | IllegalArgumentException exc)
+        {
+            throw new IOException("Invalid three-player move history.", exc);
+        }
+        return loaded;
+    }
+
+    private Square resolve(Square coordinates)
+    {
+        return chessboard.getSquareAt(coordinates.getRegion(), coordinates.pozX, coordinates.pozY);
+    }
+
+    void setLocalNames(String[] names)
+    {
+        settings.getPlayerWhite().setName(names[0]);
+        settings.getPlayerBlack().setName(names[1]);
+        settings.getPlayerNeutral().setName(names[2]);
+    }
+
+    String localTitle()
+    {
+        return settings.getPlayerWhite().name + " / " + settings.getPlayerBlack().name
+                + " / " + settings.getPlayerNeutral().name;
     }
 
     /** Method checking in with of line there is an error
@@ -188,6 +255,11 @@ public class Game extends JPanel implements MouseListener, ComponentListener
      */
     public void newGame()
     {
+        startGame(null);
+    }
+
+    private void startGame(Player.colors savedStarter)
+    {
         moves.reset();
         winner = null;
         if (chessboard.isThreePlayer())
@@ -200,7 +272,8 @@ public class Game extends JPanel implements MouseListener, ComponentListener
                 player.setType(Player.playerTypes.localUser);
             }
             chessboard.setPiecesForThreePlayers(clockwisePlayers);
-            startingPlayer = clockwisePlayers.get(random.nextInt(clockwisePlayers.size()));
+            startingPlayer = savedStarter == null ? clockwisePlayers.get(random.nextInt(clockwisePlayers.size()))
+                    : clockwisePlayers.get(savedStarter.ordinal());
         }
         else
         {
@@ -210,8 +283,52 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         }
         activePlayer = startingPlayer;
         blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
+        updateRegionalStatus();
         chessboard.repaint();
         repaint();
+    }
+
+    private void updateRegionalStatus()
+    {
+        if (!chessboard.isThreePlayer() || activePlayer == null)
+        {
+            return;
+        }
+        StringBuilder text = new StringBuilder("<html>");
+        if (winner != null)
+        {
+            text.append("<b>Winner</b> ").append(escapeName(winner.name));
+        }
+        else if (blockedChessboard)
+        {
+            text.append("<b>Play paused</b>");
+        }
+        else
+        {
+            text.append("<b>To move</b> ").append(escapeName(activePlayer.name));
+            if (chessboard.hasKing(activePlayer) && chessboard.isKingInCheck(activePlayer.color))
+            {
+                text.append(" (in check)");
+            }
+        }
+        text.append("<br>Starter ").append(escapeName(startingPlayer.name));
+        for (Player player : clockwisePlayers)
+        {
+            if (!chessboard.hasKing(player))
+            {
+                text.append("<br>Eliminated ").append(escapeName(player.name));
+            }
+            else if (player != activePlayer && winner == null && chessboard.isKingInCheck(player.color))
+            {
+                text.append("<br>In check ").append(escapeName(player.name));
+            }
+        }
+        regionalStatus.setText(text.append("</html>").toString());
+    }
+
+    private String escapeName(String name)
+    {
+        return name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     public Player getStartingPlayer()
@@ -287,6 +404,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             blockedChessboard = activePlayer.playerType != Player.playerTypes.localUser;
         }
+        updateRegionalStatus();
     }
 
     /** Applies a confirmed stalemate. Continuation awaits the rules for the retained pieces. */
@@ -300,9 +418,18 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             throw new IllegalStateException("The active player is not stalemated");
         }
-        chessboard.removeKing(activePlayer);
+        chessboard.recordStalemate(activePlayer);
+        completeRegionalAction(true);
+    }
+
+    private void completeRegionalAction(boolean stalemate)
+    {
         nextMove();
-        blockedChessboard = true;
+        if (stalemate)
+        {
+            blockedChessboard = true;
+            updateRegionalStatus();
+        }
     }
 
     /** Validates and applies a move received with classic board coordinates. */
@@ -341,6 +468,19 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
     public boolean undo()
     {
+        if (chessboard.isThreePlayer())
+        {
+            Move previous = moves.getLastMoveFromHistory();
+            if (previous == null || !chessboard.undo())
+            {
+                return false;
+            }
+            activePlayer = previous.getMovedPiece().player;
+            winner = null;
+            blockedChessboard = false;
+            updateRegionalStatus();
+            return true;
+        }
         boolean status = false;        
         if( this.settings.getGameType() == Settings.gameTypes.local )
         {
@@ -367,7 +507,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         boolean result = false;        
         if( this.settings.getGameType() == Settings.gameTypes.local )
         {
-            while( chessboard.undo() )
+            while (chessboard.isThreePlayer() ? undo() : chessboard.undo())
             {
                 result = true;
             }
@@ -385,7 +525,7 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         boolean result = false;
         if( this.settings.getGameType() == Settings.gameTypes.local )
         {
-            while( chessboard.redo() )
+            while (chessboard.isThreePlayer() ? redo() : chessboard.redo())
             {
                 result = true;
             }
@@ -400,6 +540,16 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
     public boolean redo()
     {
+        if (chessboard.isThreePlayer())
+        {
+            Move next = moves.getNextMoveFromHistory();
+            if (next == null || !chessboard.redo())
+            {
+                return false;
+            }
+            completeRegionalAction(next.isStalemate());
+            return true;
+        }
         boolean status = chessboard.redo();
         if( this.settings.getGameType() == Settings.gameTypes.local )
         {
@@ -423,6 +573,11 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
     public void mousePressed(MouseEvent event)
     {
+        Square square = chessboard.getSquare(event.getX(), event.getY());
+        if (chessboard.isThreePlayer() && square == null)
+        {
+            return;
+        }
         if (event.getButton() == MouseEvent.BUTTON3) //right button
         {
             this.undo();
@@ -433,7 +588,6 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         }
         else if (event.getButton() == MouseEvent.BUTTON1 && !blockedChessboard)
         {
-            Square square = chessboard.getSquare(event.getX(), event.getY());
             if (square == null)
             {
                 return;

@@ -36,9 +36,9 @@ class Move
     Move(Square from, Square to, castling castlingMove, Square enPassantCapture, Piece promotedPiece)
     {
         this.from = new Square(from);
-        this.to = new Square(to);
+        this.to = to == null ? null : new Square(to);
         this.movedPiece = from.piece;
-        this.takenPiece = enPassantCapture == null ? to.piece : enPassantCapture.piece;
+        this.takenPiece = to == null ? null : (enPassantCapture == null ? to : enPassantCapture).piece;
         this.enPassantCapture = enPassantCapture;
         this.castlingMove = castlingMove;
         this.promotedTo = promotedPiece;
@@ -47,6 +47,16 @@ class Move
                 && Math.abs(to.pozY - from.pozY) == 2;
         this.pieceHadMoved = movedPiece instanceof King && ((King) movedPiece).wasMotion
                 || movedPiece instanceof Rook && ((Rook) movedPiece).wasMotion;
+    }
+
+    static Move stalemate(Square kingSquare)
+    {
+        return new Move(kingSquare, null, castling.none, null, null);
+    }
+
+    boolean isStalemate()
+    {
+        return to == null;
     }
 
     public Square getFrom()

@@ -23,6 +23,7 @@ package jchess;
 import java.util.ArrayList;
 import java.util.Stack;
 import java.awt.Point;
+import java.util.List;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.*;
@@ -38,6 +39,7 @@ import javax.swing.JOptionPane;
 public class Moves extends AbstractTableModel
 {
 
+    private static final String[] REGION_NAMES = {"White", "Black", "Neutral"};
     private ArrayList<String> move = new ArrayList<String>();
     private int columnsNum = 3;
     private int rowsNum = 0;
@@ -49,6 +51,7 @@ public class Moves extends AbstractTableModel
     private JScrollPane scrollPane;
     private JTable table;
     private boolean enterBlack = false;
+    private final boolean regional;
     private Game game;
     protected Stack<Move> moveBackStack = new Stack<Move>();
     protected Stack<Move> moveForwardStack = new Stack<Move>();
@@ -58,9 +61,10 @@ public class Moves extends AbstractTableModel
         none, shortCastling, longCastling
     }
 
-    Moves(Game game)
+    Moves(Game game, BoardTopology topology)
     {
         super();
+        this.regional = topology == BoardTopology.THREE_PLAYER;
         this.tableModel = new MyDefaultTableModel();
         this.table = new JTable(this.tableModel);
         this.scrollPane = new JScrollPane(this.table);
@@ -68,8 +72,8 @@ public class Moves extends AbstractTableModel
         this.table.setMinimumSize(new Dimension(100, 100));
         this.game = game;
 
-        this.tableModel.addColumn(this.names[0]);
-        this.tableModel.addColumn(this.names[1]);
+        this.tableModel.addColumn(regional ? "Player" : names[0]);
+        this.tableModel.addColumn(regional ? "Move" : names[1]);
         this.addTableModelListener(null);
         this.tableModel.addTableModelListener(null);
         this.scrollPane.setAutoscrolls(true);
@@ -82,19 +86,19 @@ public class Moves extends AbstractTableModel
     @Override
     public String getValueAt(int x, int y)
     {
-        return this.move.get((y * 2) - 1 + (x - 1));
+        return regional ? (String) tableModel.getValueAt(x, y) : this.move.get((y * 2) - 1 + (x - 1));
     }
 
     @Override
     public int getRowCount()
     {
-        return this.rowsNum;
+        return regional ? tableModel.getRowCount() : rowsNum;
     }
 
     @Override
     public int getColumnCount()
     {
-        return this.columnsNum;
+        return regional ? tableModel.getColumnCount() : columnsNum;
     }
 
     protected void addRow()
@@ -157,7 +161,11 @@ public class Moves extends AbstractTableModel
     void addMove(Move action, boolean registerInHistory)
     {
         String notation;
-        if (action.getCastlingMove() == castling.shortCastling)
+        if (action.isStalemate())
+        {
+            notation = "Stalemate · king removed";
+        }
+        else if (action.getCastlingMove() == castling.shortCastling)
         {
             notation = "0-0";
         }
@@ -170,7 +178,15 @@ public class Moves extends AbstractTableModel
             notation = formatMove(action);
         }
         move.add(notation);
-        addMove2Table(notation);
+        if (regional)
+        {
+            Player player = action.getMovedPiece().player;
+            tableModel.addRow(new String[] {regionLabel(player.homeRegion) + "  " + player.name, notation});
+        }
+        else
+        {
+            addMove2Table(notation);
+        }
         scrollPane.scrollRectToVisible(new Rectangle(0, scrollPane.getHeight() - 2, 1, 1));
 
         if (registerInHistory)
@@ -206,13 +222,38 @@ public class Moves extends AbstractTableModel
         return notation;
     }
 
+    static String regionLabel(int region)
+    {
+        return REGION_NAMES[region];
+    }
+
     private String formatSquare(Square square)
     {
+        if (regional)
+        {
+            return regionLabel(square.getRegion()).substring(0, 1) + ":"
+                    + (char) ('a' + square.pozX) + (square.pozY + 1);
+        }
         if (game.settings.isUpsideDown())
         {
             return Character.toString((char) ('a' + Chessboard.bottom - square.pozX)) + (square.pozY + 1);
         }
         return Character.toString((char) ('a' + square.pozX)) + (8 - square.pozY);
+    }
+
+    List<Move> timeline()
+    {
+        List<Move> all = new ArrayList<>(moveBackStack);
+        for (int i = moveForwardStack.size() - 1; i >= 0; i--)
+        {
+            all.add(moveForwardStack.get(i));
+        }
+        return all;
+    }
+
+    int appliedActionCount()
+    {
+        return moveBackStack.size();
     }
 
     public void clearMoveForwardStack()
@@ -289,6 +330,12 @@ public class Moves extends AbstractTableModel
                 if( this.game.settings.getGameType() == Settings.gameTypes.local ) //moveForward / redo available only for local game
                 {
                     this.moveForwardStack.push(last);
+                }
+                if (regional)
+                {
+                    tableModel.removeRow(tableModel.getRowCount() - 1);
+                    move.remove(move.size() - 1);
+                    return last;
                 }
                 if (this.enterBlack)
                 {
