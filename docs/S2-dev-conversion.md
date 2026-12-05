@@ -182,3 +182,35 @@ The Swing New Game flow instantiates DEV's `Game` with the regional board. `Ches
 - **Regional en passant.** Confirm the eligible active turn and what happens if the next player declines, is skipped, or is eliminated.
 - **Checkmate.** Check and mate can be identified. Confirm the removal policy for a checkmated player and their pieces before enabling automatic mate elimination.
 - **Resignation.** Confirm how the resigning player's remaining pieces are handled before applying regional resignation.
+
+## Issue #13 · Three-player regression tests
+
+### Before
+
+The tracked-only Maven build ran 10 existing JUnit tests. The three-player regression tests were available only in the local working copy, so GitLab CI could not run them.
+
+### After
+
+| Test file | Coverage | Passed locally |
+| --- | --- | ---: |
+| `tests/jchess/BoardTopologyTest.java` | All 96 distinct regional cells, coordinate bounds, region IDs on copied squares, and the classic 8×8 lookup. | 4 |
+| `tests/jchess/RegionalBoardGeometryTest.java` | Stable cell IDs under 120-degree rotation, four shared edges per neighboring region pair, a playable center, and an unplayable surround. | 2 |
+| `tests/jchess/CrossRegionAndStalemateTest.java` | Crossings both ways at all three seams, cross-region captures and checks, center diagonal branches, automatic stalemate and continued play, victory, and undo/redo and save/load across seam moves and elimination. It also checks that a legacy three-player save can be continued with a seam move and saved again. | 8 |
+| `tests/jchess/ThreePlayerGameTest.java` | Starting positions, randomized first player, clockwise turns, king safety against both opponents, legal captures, and continued play after stalemate. | 11 |
+
+### Why
+
+Once these sources are committed, Surefire will discover them during GitLab CI's existing Maven package job. The rook capture test, for example, verifies that a white rook on c3 crosses into Black's region, captures the first opposing piece on f3, and puts the black king in check. If a change blocks that legal crossing or lets the rook pass through the occupied square, the test will fail in CI.
+
+### Verification
+
+Ran the following in a clean copy containing the files tracked at `b9a5461` and the four proposed test sources, using Maven 3.9.16 and Oracle JDK 21.0.2.
+
+```sh
+export JAVA_TOOL_OPTIONS='-Djava.awt.headless=true'
+mvn --batch-mode --no-transfer-progress clean test
+```
+
+Surefire reported **35 tests, 34 passed, 0 failures, 0 errors, and 1 skipped**. All 25 new tests passed. The existing `PawnPromotionWindowTest` requires a display and was skipped in headless mode.
+
+**GitLab CI is pending** until the pushed Issue #13 commit runs.
