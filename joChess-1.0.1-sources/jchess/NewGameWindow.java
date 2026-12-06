@@ -38,10 +38,13 @@ public class NewGameWindow extends JDialog {
     public NewGameWindow() {
         initComponents();
 
-        this.setSize(400, 700);
+        this.setSize(400, 320);
         this.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
         this.jTabbedPane1.addTab(Settings.lang("local_game"), new DrawLocalSettings(this));
         this.jTabbedPane1.addTab(Settings.lang("network_game"), new DrawNetworkSettings(this));
+        JButton start = getRootPane().getDefaultButton();
+        jTabbedPane1.addChangeListener(event -> getRootPane().setDefaultButton(
+                jTabbedPane1.getSelectedIndex() == 0 ? start : null));
     }
 
     /** This method is called from within the constructor to

@@ -24,9 +24,17 @@ import java.awt.*;
 import java.awt.Graphics;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import javax.swing.JPanel;
 import jchess.Moves.castling;
 
@@ -37,9 +45,21 @@ import jchess.Moves.castling;
 public class Chessboard extends JPanel
 {
 
+    private static final Color SURROUND = new Color(232, 218, 183);
+    private static final Color DARK_CELL = new Color(24, 73, 54);
+    private static final Color LIGHT_CELL = new Color(249, 238, 210);
+    private static final Color SELECTED_CELL = new Color(99, 174, 231, 160);
+    private static final Color LEGAL_CELL = new Color(237, 199, 87, 155);
+    private static final Color CHECKED_CELL = new Color(224, 110, 97, 185);
+    private static final Color[] PIECE_BASES = {new Color(88, 141, 197), new Color(209, 137, 122), new Color(98, 167, 127)};
+    private static final Shape OUTER_RIM = new Ellipse2D.Double(-1, -1, 2, 2);
+    private static final Shape INNER_RIM = new Ellipse2D.Double(-0.976, -0.976, 1.952, 1.952);
     public static final int top = 0;
     public static final int bottom = 7;
-    public Square squares[][];//squares of chessboard
+    public final Square[][] squares; // region zero for existing board callers
+    private final BoardTopology topology;
+    private final Square[][][] regionalSquares;
+    private final RegionalBoardGeometry regionalGeometry;
     private static final Image orgImage = GUI.loadImage("chessboard.png");//image of chessboard
     private static Image image = Chessboard.orgImage;//image of chessboard
     private static final Image org_sel_square = GUI.loadImage("sel_square.png");//image of highlited square
@@ -60,23 +80,12 @@ public class Chessboard extends JPanel
     public static final int img_height = img_widht;//image height
     private ArrayList moves;
     private Settings settings;
-    public King kingWhite;
-    public King kingBlack;
-    //-------- for undo ----------
-    private Square undo1_sq_begin = null;
-    private Square undo1_sq_end = null;
-    private Piece undo1_piece_begin = null;
-    private Piece undo1_piece_end = null;
-    private Piece ifWasEnPassant = null;
-    private Piece ifWasCastling = null;
-    private boolean breakCastling = false; //if last move break castling
-    //----------------------------
-    //For En passant:
-    //|-> Pawn whose in last turn moved two square
-    public Pawn twoSquareMovedPawn = null;
-    public Pawn twoSquareMovedPawn2 = null;
+    private final Map<Player.colors, King> kings = new EnumMap<Player.colors, King>(Player.colors.class);
+    private Pawn twoSquareMovedPawn;
+    private boolean legacyRegionalReplay;
     private Moves moves_history;
-    private BoardSetup boardSetup = null; //null = normal two-player setup
+    private BoardSetup boardSetup;
+    private BoardSetup initialRegionalSetup;
 
     /** Chessboard class constructor
      * @param settings reference to Settings class object for this chessboard
@@ -84,19 +93,30 @@ public class Chessboard extends JPanel
      */
     public Chessboard(Settings settings, Moves moves_history)
     {
+        this(settings, moves_history, BoardTopology.CLASSIC);
+    }
+
+    Chessboard(Settings settings, Moves moves_history, BoardTopology topology)
+    {
         this.settings = settings;
+        this.topology = topology;
         this.activeSquare = null;
         this.square_height = img_height / 8;//we need to devide to know height of field
-        this.squares = new Square[8][8];//initalization of 8x8 chessboard
+        this.regionalSquares = new Square[topology.regionCount][topology.filesPerRegion][topology.ranksPerRegion];
+        this.squares = regionalSquares[0];
         this.active_x_square = 0;
         this.active_y_square = 0;
-        for (int i = 0; i < 8; i++)
-        {//create object for each square
-            for (int y = 0; y < 8; y++)
+        for (int region = 0; region < topology.regionCount; region++)
+        {
+            for (int file = 0; file < topology.filesPerRegion; file++)
             {
-                this.squares[i][y] = new Square(i, y, null);
+                for (int rank = 0; rank < topology.ranksPerRegion; rank++)
+                {
+                    regionalSquares[region][file][rank] = new Square(region, file, rank, null);
+                }
             }
-        }//--endOf--create object for each square
+        }
+        regionalGeometry = isThreePlayer() ? new RegionalBoardGeometry(topology, regionalSquares) : null;
         this.moves_history = moves_history;
         this.setDoubleBuffered(true);
         this.drawLabels((int) this.square_height);
@@ -143,30 +163,65 @@ public class Chessboard extends JPanel
             bottom = plBlack;
         }
         top.goDown = true;
+        bottom.goDown = false;
 
-        BoardSetup setup = this.boardSetup;
-        if (setup == null) //normal two-player setup is the default
+        BoardSetup setup = boardSetup == null ? BoardSetup.standard(upsideDown) : boardSetup;
+        placePieces(setup, Arrays.asList(top, bottom));
+    }
+
+    void setPiecesForThreePlayers(List<Player> players)
+    {
+        for (int region = 0; region < players.size(); region++)
         {
-            setup = BoardSetup.standard(upsideDown);
+            Player player = players.get(region);
+            player.goDown = true;
+            player.homeRegion = region;
         }
+        BoardSetup setup = boardSetup == null ? BoardSetup.threePlayer() : boardSetup;
+        initialRegionalSetup = BoardSetup.empty(BoardTopology.THREE_PLAYER);
         for (BoardSetup.Placement p : setup.getPlacements())
         {
-            Player owner = (p.side == BoardSetup.Side.TOP) ? top : bottom;
-            Piece piece = this.createPiece(p.type, owner);
-            this.squares[p.x][p.y].setPiece(piece);
-            if (p.type == BoardSetup.Type.KING)
+            initialRegionalSetup.place(p.type, p.region, p.x, p.y, p.side);
+        }
+        placePieces(initialRegionalSetup, players);
+    }
+
+    BoardSetup getInitialRegionalSetup()
+    {
+        return initialRegionalSetup;
+    }
+
+    private void placePieces(BoardSetup setup, List<Player> players)
+    {
+        kings.clear();
+        for (Square[][] region : regionalSquares)
+        {
+            for (Square[] file : region)
             {
-                if (owner.color == Player.colors.white)
+                for (Square square : file)
                 {
-                    kingWhite = (King) piece;
-                }
-                else
-                {
-                    kingBlack = (King) piece;
+                    if (square.piece != null)
+                    {
+                        square.piece.square = null;
+                        square.piece = null;
+                    }
                 }
             }
         }
-    }/*--endOf-setPieces(boolean upsideDown)--*/
+        twoSquareMovedPawn = null;
+        unselect();
+
+        for (BoardSetup.Placement p : setup.getPlacements())
+        {
+            Player owner = players.get(p.side.ordinal());
+            Piece piece = this.createPiece(p.type, owner);
+            getSquareAt(p.region, p.x, p.y).setPiece(piece);
+            if (piece instanceof King)
+            {
+                kings.put(owner.color, (King) piece);
+            }
+        }
+    }
 
     /** Lets a test use a small setup instead of the normal one (null = normal setup)
      * @param setup the setup to use for the next new game
@@ -207,50 +262,69 @@ public class Chessboard extends JPanel
      */
     public Square getSquare(int x, int y)
     {
-        if ((x > this.get_height()) || (y > this.get_widht())) //test if click is out of chessboard
+        if (isThreePlayer())
         {
-            System.out.println("click out of chessboard.");
+            double radius = regionalRadius();
+            return radius <= 0 ? null : regionalGeometry.squareAt(
+                    (x - getWidth() / 2.0) / radius, (y - getHeight() / 2.0) / radius);
+        }
+        Point origin = getTopLeftPoint();
+        if (x < origin.x || y < origin.y || square_height <= 0)
+        {
             return null;
         }
-        if (this.settings.isRenderLabels())
-        {
-            x -= this.upDownLabel.getHeight(null);
-            y -= this.upDownLabel.getHeight(null);
-        }
-        double square_x = x / square_height;//count which field in X was clicked
-        double square_y = y / square_height;//count which field in Y was clicked
-
-        if (square_x > (int) square_x) //if X is more than X parsed to Integer
-        {
-            square_x = (int) square_x + 1;//parse to integer and increment
-        }
-        if (square_y > (int) square_y) //if X is more than X parsed to Integer
-        {
-            square_y = (int) square_y + 1;//parse to integer and increment
-        }
-        //Square newActiveSquare = this.squares[(int)square_x-1][(int)square_y-1];//4test
-        System.out.println("square_x: " + square_x + " square_y: " + square_y + " \n"); //4tests
-        Square result;
-        try
-        {
-            result = this.squares[(int) square_x - 1][(int) square_y - 1];
-        }
-        catch (java.lang.ArrayIndexOutOfBoundsException exc)
-        {
-            System.out.println("!!Array out of bounds when getting Square with Chessboard.getSquare(int,int) : " + exc);
-            return null;
-        }
-        return this.squares[(int) square_x - 1][(int) square_y - 1];
+        return getSquareAt((int) ((x - origin.x) / square_height), (int) ((y - origin.y) / square_height));
     }
 
-    /** Returns the square at board indices 0 through 7, or null outside the board. */
+    private double regionalRadius()
+    {
+        return Math.min(getWidth(), getHeight()) / 2.0 - 10;
+    }
+
+    /** Returns the square in region zero, or null outside that region. */
     public Square getSquareAt(int x, int y)
     {
-        if (x < top || x > bottom || y < top || y > bottom)
+        return getSquareAt(0, x, y);
+    }
+
+    /** Returns the live square at the region's local file and rank, or null for invalid coordinates. */
+    public Square getSquareAt(int region, int file, int rank)
+    {
+        if (!topology.contains(region, file, rank))
         {
             return null;
         }
-        return this.squares[x][y];
+        return regionalSquares[region][file][rank];
+    }
+
+    Square offset(Square origin, int fileDelta, int rankDelta)
+    {
+        return getSquareAt(origin.getRegion(), origin.pozX + fileDelta, origin.pozY + rankDelta);
+    }
+
+    List<BoardTopology.Step> steps(Square from, int fileDelta, int rankDelta)
+    {
+        return topology.step(from.getRegion(), from.pozX, from.pozY, fileDelta, rankDelta, usesRegionalMovement());
+    }
+
+    Square squareAt(BoardTopology.Step step)
+    {
+        return getSquareAt(step.region, step.file, step.rank);
+    }
+
+    boolean usesRegionalMovement()
+    {
+        return isThreePlayer() && !legacyRegionalReplay;
+    }
+
+    void setLegacyRegionalReplay(boolean legacyRegionalReplay)
+    {
+        this.legacyRegionalReplay = legacyRegionalReplay;
+    }
+
+    boolean isThreePlayer()
+    {
+        return topology == BoardTopology.THREE_PLAYER;
     }
 
     /** Returns whether an in-bounds square is unoccupied. */
@@ -267,13 +341,17 @@ public class Chessboard extends JPanel
         {
             throw new IllegalArgumentException("Player is required");
         }
-        Square square = getSquareAt(x, y);
+        return canOccupy(getSquareAt(x, y), player);
+    }
+
+    private boolean canOccupy(Square square, Player player)
+    {
         if (square == null)
         {
             return false;
         }
         Piece piece = square.piece;
-        return piece == null || (piece.player != player && !"King".equals(piece.name));
+        return piece == null || (piece.player != player && !(piece instanceof King));
     }
 
     /** Returns whether an in-bounds square holds a piece owned by a different player. */
@@ -287,35 +365,117 @@ public class Chessboard extends JPanel
         return square != null && square.piece != null && square.piece.player != player;
     }
 
-    /**
-     * Tests the moving piece's king after a temporary non-king move.
-     * The caller supplies the move geometry. Invalid squares, sources and destinations return false.
-     */
-    public boolean isKingSafeAfterMove(Square from, Square to)
+    Square enPassantCapture(Square from, Square to)
     {
-        if (!isBoardSquare(from) || !isBoardSquare(to) || from == to)
+        // Regional eligibility awaits a decision on which active turn may capture.
+        if (isThreePlayer() || twoSquareMovedPawn == null || !(from.piece instanceof Pawn)
+                || to.piece != null || twoSquareMovedPawn.player == from.piece.player)
+        {
+            return null;
+        }
+        int fileDelta = to.pozX - from.pozX;
+        if (Math.abs(fileDelta) != 1 || offset(from, fileDelta, from.piece.player.pawnDirection()) != to)
+        {
+            return null;
+        }
+        Square beside = offset(from, fileDelta, 0);
+        return beside == twoSquareMovedPawn.square && beside.piece == twoSquareMovedPawn ? beside : null;
+    }
+
+    private boolean isCastlingMove(Square from, Square to)
+    {
+        return from.piece instanceof King && from.getRegion() == to.getRegion()
+                && from.pozY == to.pozY && Math.abs(from.pozX - to.pozX) == 2;
+    }
+
+    private Square castlingRookSquare(Square kingFrom, int direction)
+    {
+        int file = direction > 0 ? topology.filesPerRegion - 1 : 0;
+        return getSquareAt(kingFrom.getRegion(), file, kingFrom.pozY);
+    }
+
+    boolean canCastle(Square from, Square to)
+    {
+        if (!isBoardSquare(from) || !isBoardSquare(to) || !isCastlingMove(from, to))
         {
             return false;
         }
-        Piece movingPiece = from.piece;
-        if (movingPiece == null || movingPiece instanceof King
-                || !canOccupy(to.pozX, to.pozY, movingPiece.player))
+        King king = (King) from.piece;
+        int homeFile = !isThreePlayer() && settings.isUpsideDown() ? 3 : 4;
+        int homeRank = king.player.goDown ? 0 : topology.ranksPerRegion - 1;
+        if (king.wasMotion || from.getRegion() != king.player.homeRegion
+                || from.pozX != homeFile || from.pozY != homeRank || king.isChecked())
         {
             return false;
         }
 
+        int direction = Integer.signum(to.pozX - from.pozX);
+        Square rookFrom = castlingRookSquare(from, direction);
+        if (!(rookFrom.piece instanceof Rook) || rookFrom.piece.player != king.player
+                || ((Rook) rookFrom.piece).wasMotion)
+        {
+            return false;
+        }
+        for (Square path = offset(from, direction, 0); path != rookFrom; path = offset(path, direction, 0))
+        {
+            if (path.piece != null)
+            {
+                return false;
+            }
+        }
+        Square through = offset(from, direction, 0);
+        return isKingSafeAfterMove(from, through)
+                && isKingSafeAfterMove(from, to, rookFrom, through);
+    }
+
+    /**
+     * Tests the moving piece's king after a temporary move.
+     * The caller supplies the move geometry. Invalid squares, sources and destinations return false.
+     */
+    public boolean isKingSafeAfterMove(Square from, Square to)
+    {
+        if (!isBoardSquare(from) || !isBoardSquare(to) || from == to
+                || from.piece == null || !canOccupy(to, from.piece.player)
+                || (isThreePlayer() && !hasKing(from.piece.player)))
+        {
+            return false;
+        }
+        return isKingSafeAfterMove(from, to, enPassantCapture(from, to), null);
+    }
+
+    /** The extra piece is removed for en passant or relocated for castling. */
+    private boolean isKingSafeAfterMove(Square from, Square to, Square extraFrom, Square extraTo)
+    {
+        Piece movingPiece = from.piece;
         King king = getPlacedKing(movingPiece.player.color);
         Piece destinationPiece = to.piece;
+        Piece extraPiece = extraFrom == null ? null : extraFrom.piece;
         try
         {
-            // The legacy safety check only changes square occupants during the probe.
-            to.piece = movingPiece;
+            to.setPiece(movingPiece);
             from.piece = null;
+            if (extraFrom != null)
+            {
+                extraFrom.piece = null;
+                extraPiece.square = null;
+                if (extraTo != null)
+                {
+                    extraTo.setPiece(extraPiece);
+                }
+            }
             return !king.isChecked();
         }
         finally
         {
-            from.piece = movingPiece;
+            if (extraTo != null)
+            {
+                extraTo.piece = null;
+            }
+            if (extraFrom != null)
+            {
+                extraFrom.setPiece(extraPiece);
+            }
+            from.setPiece(movingPiece);
             to.piece = destinationPiece;
         }
     }
@@ -329,35 +489,12 @@ public class Chessboard extends JPanel
     /** Returns 0 for a side with a legal move, 1 for checkmate, or 2 for stalemate. */
     public int getKingStatus(Player.colors color)
     {
-        King king = getPlacedKing(color);
-        Piece[][] occupants = new Piece[bottom + 1][bottom + 1];
-        for (int x = top; x <= bottom; x++)
-        {
-            for (int y = top; y <= bottom; y++)
-            {
-                occupants[x][y] = this.squares[x][y].piece;
-            }
-        }
-        try
-        {
-            return king.isCheckmatedOrStalemated();
-        }
-        finally
-        {
-            // Legacy move generation can leave a temporary move in place if it throws.
-            for (int x = top; x <= bottom; x++)
-            {
-                for (int y = top; y <= bottom; y++)
-                {
-                    this.squares[x][y].piece = occupants[x][y];
-                }
-            }
-        }
+        return getPlacedKing(color).isCheckmatedOrStalemated();
     }
 
-    private boolean isBoardSquare(Square square)
+    boolean isBoardSquare(Square square)
     {
-        return square != null && getSquareAt(square.pozX, square.pozY) == square;
+        return square != null && getSquareAt(square.getRegion(), square.pozX, square.pozY) == square;
     }
 
     private boolean isKingPlaced(King king)
@@ -371,11 +508,91 @@ public class Chessboard extends JPanel
         {
             throw new IllegalArgumentException("King colour is required");
         }
-        if (!isKingPlaced(this.kingWhite) || !isKingPlaced(this.kingBlack))
+        King king = kings.get(color);
+        if (!isKingPlaced(king))
         {
-            throw new IllegalStateException("Both kings must be on the board");
+            throw new IllegalStateException("The " + color + " king must be on the board");
         }
-        return color == Player.colors.white ? this.kingWhite : this.kingBlack;
+        return king;
+    }
+
+    boolean hasKing(Player player)
+    {
+        King king = kings.get(player.color);
+        return isKingPlaced(king) && king.player == player;
+    }
+
+    int activePlayerCount()
+    {
+        return kings.size();
+    }
+
+    void recordStalemate(Player player)
+    {
+        Move action = Move.stalemate(getPlacedKing(player.color).square, legacyRegionalReplay);
+        applyMove(action, liveSquare(action.getFrom()), null);
+        moves_history.clearMoveForwardStack();
+        moves_history.addMove(action, true);
+        unselect();
+    }
+
+    void removeKing(Player player)
+    {
+        King king = getPlacedKing(player.color);
+        king.square.piece = null;
+        king.square = null;
+        kings.remove(player.color);
+    }
+
+    boolean isAttacked(Square target, Player defender)
+    {
+        for (Square[][] region : regionalSquares)
+        {
+            for (Square[] file : region)
+            {
+                for (Square square : file)
+                {
+                    Piece piece = square.piece;
+                    if (piece != null && piece.player != defender && hasKing(piece.player)
+                            && piece.attackSquares().contains(target))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    boolean hasLegalMove(Player player)
+    {
+        for (Square[][] region : regionalSquares)
+        {
+            for (Square[] file : region)
+            {
+                for (Square square : file)
+                {
+                    Piece piece = square.piece;
+                    if (piece != null && piece.player == player && !piece.allMoves().isEmpty())
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    boolean checksAnOpponent(Player mover)
+    {
+        for (King king : kings.values())
+        {
+            if (king.player != mover && king.isChecked())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Method selecting piece in chessboard
@@ -479,166 +696,113 @@ public class Chessboard extends JPanel
      * */
     public void move(Square begin, Square end, boolean refresh, boolean clearForwardHistory)
     {
+        move(begin, end, refresh, clearForwardHistory, choices -> JChessApp.jcv.showPawnPromotionBox(
+                begin.piece.player.color == Player.colors.black ? "B" : "W"));
+    }
 
-        castling wasCastling = Moves.castling.none;
-        Piece promotedPiece = null;
-        boolean wasEnPassant = false;
-        if (end.piece != null)
+    void move(Square begin, Square end, boolean refresh, boolean clearForwardHistory, PromotionChooser chooser)
+    {
+        if (!isBoardSquare(begin) || !isBoardSquare(end) || begin.piece == null
+                || !canOccupy(end, begin.piece.player)
+                || (isThreePlayer() && !hasKing(begin.piece.player)))
         {
-            end.piece.square = null;
+            throw new IllegalArgumentException("Invalid move squares");
+        }
+        castling castle = castling.none;
+        if (isCastlingMove(begin, end))
+        {
+            if (!canCastle(begin, end))
+            {
+                throw new IllegalArgumentException("Invalid castling move");
+            }
+            castle = end.pozX > begin.pozX ? castling.shortCastling : castling.longCastling;
         }
 
-        Square tempBegin = new Square(begin);//4 moves history
-        Square tempEnd = new Square(end);  //4 moves history
-        //for undo
-        undo1_piece_begin = begin.piece;
-        undo1_sq_begin = begin;
-        undo1_piece_end = end.piece;
-        undo1_sq_end = end;
-        ifWasEnPassant = null;
-        ifWasCastling = null;
-        breakCastling = false;
-        // ---
-
-        twoSquareMovedPawn2 = twoSquareMovedPawn;
-
-        begin.piece.square = end;//set square of piece to ending
-        end.piece = begin.piece;//for ending square set piece from beginin square
-        begin.piece = null;//make null piece for begining square
-
-        if (end.piece.name.equals("King"))
+        Piece promoted = null;
+        if (clearForwardHistory && begin.piece instanceof Pawn && isPromotionDestination(end, begin.piece.player))
         {
-            if (!((King) end.piece).wasMotion)
+            String choice = PromotionPolicy.requireValidChoice(chooser.choose(PromotionPolicy.allowedChoices()));
+            promoted = createPiece(BoardSetup.Type.valueOf(choice.toUpperCase(Locale.ROOT)), begin.piece.player);
+            if (promoted instanceof Rook)
             {
-                breakCastling = true;
-                ((King) end.piece).wasMotion = true;
-            }
-
-            //Castling
-            if (begin.pozX + 2 == end.pozX)
-            {
-                move(squares[7][begin.pozY], squares[end.pozX - 1][begin.pozY], false, false);
-                ifWasCastling = end.piece;  //for undo
-                wasCastling = Moves.castling.shortCastling;
-                //this.moves_history.addMove(tempBegin, tempEnd, clearForwardHistory, wasCastling, wasEnPassant);
-                //return;
-            }
-            else if (begin.pozX - 2 == end.pozX)
-            {
-                move(squares[0][begin.pozY], squares[end.pozX + 1][begin.pozY], false, false);
-                ifWasCastling = end.piece;  // for undo
-                wasCastling = Moves.castling.longCastling;
-                //this.moves_history.addMove(tempBegin, tempEnd, clearForwardHistory, wasCastling, wasEnPassant);
-                //return;
-            }
-            //endOf Castling
-        }
-        else if (end.piece.name.equals("Rook"))
-        {
-            if (!((Rook) end.piece).wasMotion)
-            {
-                breakCastling = true;
-                ((Rook) end.piece).wasMotion = true;
+                ((Rook) promoted).wasMotion = true;
             }
         }
-        else if (end.piece.name.equals("Pawn"))
-        {
-            if (twoSquareMovedPawn != null && squares[end.pozX][begin.pozY] == twoSquareMovedPawn.square) //en passant
-            {
-                ifWasEnPassant = squares[end.pozX][begin.pozY].piece; //for undo
 
-                tempEnd.piece = squares[end.pozX][begin.pozY].piece; //ugly hack - put taken pawn in en passant plasty do end square
-
-                squares[end.pozX][begin.pozY].piece = null;
-                wasEnPassant = true;
-            }
-
-            if (begin.pozY - end.pozY == 2 || end.pozY - begin.pozY == 2) //moved two square
-            {
-                breakCastling = true;
-                twoSquareMovedPawn = (Pawn) end.piece;
-            }
-            else
-            {
-                twoSquareMovedPawn = null; //erase last saved move (for En passant)
-            }
-
-            if (end.piece.square.pozY == 0 || end.piece.square.pozY == 7) //promote Pawn
-            {
-                if (clearForwardHistory)
-                {
-                    String color;
-                    if (end.piece.player.color == Player.colors.white)
-                    {
-                        color = "W"; // promotionWindow was show with pieces in this color
-                    }
-                    else
-                    {
-                        color = "B";
-                    }
-
-                    String newPiece = PromotionPolicy.requireValidChoice(
-                            JChessApp.jcv.showPawnPromotionBox(color));
-
-                    if (newPiece.equals("Queen")) // transform pawn to queen
-                    {
-                        Queen queen = new Queen(this, end.piece.player);
-                        queen.chessboard = end.piece.chessboard;
-                        queen.player = end.piece.player;
-                        queen.square = end.piece.square;
-                        end.piece = queen;
-                    }
-                    else if (newPiece.equals("Rook")) // transform pawn to rook
-                    {
-                        Rook rook = new Rook(this, end.piece.player);
-                        rook.chessboard = end.piece.chessboard;
-                        rook.player = end.piece.player;
-                        rook.square = end.piece.square;
-                        end.piece = rook;
-                    }
-                    else if (newPiece.equals("Bishop")) // transform pawn to bishop
-                    {
-                        Bishop bishop = new Bishop(this, end.piece.player);
-                        bishop.chessboard = end.piece.chessboard;
-                        bishop.player = end.piece.player;
-                        bishop.square = end.piece.square;
-                        end.piece = bishop;
-                    }
-                    else // transform pawn to knight
-                    {
-                        Knight knight = new Knight(this, end.piece.player);
-                        knight.chessboard = end.piece.chessboard;
-                        knight.player = end.piece.player;
-                        knight.square = end.piece.square;
-                        end.piece = knight;
-                    }
-                    promotedPiece = end.piece;
-                }
-            }
-        }
-        else if (!end.piece.name.equals("Pawn"))
-        {
-            twoSquareMovedPawn = null; //erase last saved move (for En passant)
-        }
-        //}
-
-        if (refresh)
-        {
-            this.unselect();//unselect square
-            repaint();
-        }
-
+        Move move = new Move(begin, end, castle, enPassantCapture(begin, end), promoted, legacyRegionalReplay);
+        applyMove(move, begin, end);
         if (clearForwardHistory)
         {
-            this.moves_history.clearMoveForwardStack();
-            this.moves_history.addMove(tempBegin, tempEnd, true, wasCastling, wasEnPassant, promotedPiece);
+            moves_history.clearMoveForwardStack();
         }
-        else
+        moves_history.addMove(move, clearForwardHistory);
+        if (refresh)
         {
-            this.moves_history.addMove(tempBegin, tempEnd, false, wasCastling, wasEnPassant, promotedPiece);
+            unselect();
         }
-    }/*endOf-move()-*/
+    }
 
+    private boolean isPromotionDestination(Square destination, Player player)
+    {
+        // A regional boundary is not a promotion edge until the seam and heading rules specify it.
+        return !isThreePlayer() && destination.pozY == (player.goDown ? topology.ranksPerRegion - 1 : 0);
+    }
+
+    private void applyMove(Move move, Square from, Square to)
+    {
+        Piece moved = move.getMovedPiece();
+        if (move.isStalemate())
+        {
+            removeKing(moved.player);
+            twoSquareMovedPawn = null;
+            return;
+        }
+        Piece taken = move.getTakenPiece();
+        if (taken != null)
+        {
+            taken.square = null;
+        }
+        if (move.wasEnPassant())
+        {
+            move.getEnPassantCapture().piece = null;
+        }
+        from.piece = null;
+        Piece promoted = move.getPromotedPiece();
+        if (promoted != null)
+        {
+            moved.square = null;
+        }
+        to.setPiece(promoted == null ? moved : promoted);
+        setMovedFlag(moved, true);
+
+        if (move.getCastlingMove() != castling.none)
+        {
+            int direction = Integer.signum(to.pozX - from.pozX);
+            Square rookFrom = castlingRookSquare(from, direction);
+            Square rookTo = offset(from, direction, 0);
+            rookTo.setPiece(rookFrom.piece);
+            rookFrom.piece = null;
+            setMovedFlag(rookTo.piece, true);
+        }
+        twoSquareMovedPawn = move.wasPawnTwoFieldsMove() ? (Pawn) moved : null;
+    }
+
+    private void setMovedFlag(Piece piece, boolean hasMoved)
+    {
+        if (piece instanceof King)
+        {
+            ((King) piece).wasMotion = hasMoved;
+        }
+        else if (piece instanceof Rook)
+        {
+            ((Rook) piece).wasMotion = hasMoved;
+        }
+    }
+
+    private Square liveSquare(Square coordinates)
+    {
+        return getSquareAt(coordinates.getRegion(), coordinates.pozX, coordinates.pozY);
+    }
 
     public boolean redo()
     {
@@ -647,33 +811,18 @@ public class Chessboard extends JPanel
 
     public boolean redo(boolean refresh)
     {
-        if ( this.settings.getGameType() == Settings.gameTypes.local ) //redo only for local game
+        Move next = moves_history.redo();
+        if (next == null)
         {
-            Move first = this.moves_history.redo();
-
-            Square from = null;
-            Square to = null;
-
-            if (first != null)
-            {
-                from = first.getFrom();
-                to = first.getTo();
-
-                this.move(this.squares[from.pozX][from.pozY], this.squares[to.pozX][to.pozY], true, false);
-                if (first.getPromotedPiece() != null)
-                {
-                    Pawn pawn = (Pawn) this.squares[to.pozX][to.pozY].piece;
-                    pawn.square = null;
-
-                    this.squares[to.pozX][to.pozY].piece = first.getPromotedPiece();
-                    Piece promoted = this.squares[to.pozX][to.pozY].piece;
-                    promoted.square = this.squares[to.pozX][to.pozY];
-                }
-                return true;
-            }
-
+            return false;
         }
-        return false;
+        applyMove(next, liveSquare(next.getFrom()), next.isStalemate() ? null : liveSquare(next.getTo()));
+        moves_history.addMove(next, false);
+        if (refresh)
+        {
+            unselect();
+        }
+        return true;
     }
 
     public boolean undo()
@@ -681,104 +830,58 @@ public class Chessboard extends JPanel
         return undo(true);
     }
 
-    public synchronized boolean undo(boolean refresh) //undo last move
+    public synchronized boolean undo(boolean refresh)
     {
-        Move last = this.moves_history.undo();
-
-
-        if (last != null && last.getFrom() != null)
+        Move last = moves_history.undo();
+        if (last == null)
         {
-            Square begin = last.getFrom();
-            Square end = last.getTo();
-            try
-            {
-                Piece moved = last.getMovedPiece();
-                this.squares[begin.pozX][begin.pozY].piece = moved;
-
-                moved.square = this.squares[begin.pozX][begin.pozY];
-
-                Piece taken = last.getTakenPiece();
-                if (last.getCastlingMove() != castling.none)
-                {
-                    Piece rook = null;
-                    if (last.getCastlingMove() == castling.shortCastling)
-                    {
-                        rook = this.squares[end.pozX - 1][end.pozY].piece;
-                        this.squares[7][begin.pozY].piece = rook;
-                        rook.square = this.squares[7][begin.pozY];
-                        this.squares[end.pozX - 1][end.pozY].piece = null;
-                    }
-                    else
-                    {
-                        rook = this.squares[end.pozX + 1][end.pozY].piece;
-                        this.squares[0][begin.pozY].piece = rook;
-                        rook.square = this.squares[0][begin.pozY];
-                        this.squares[end.pozX + 1][end.pozY].piece = null;
-                    }
-                    ((King) moved).wasMotion = false;
-                    ((Rook) rook).wasMotion = false;
-                    this.breakCastling = false;
-                }
-                else if (moved.name.equals("Rook"))
-                {
-                    ((Rook) moved).wasMotion = false;
-                }
-                else if (moved.name.equals("Pawn") && last.wasEnPassant())
-                {
-                    Pawn pawn = (Pawn) last.getTakenPiece();
-                    this.squares[end.pozX][begin.pozY].piece = pawn;
-                    pawn.square = this.squares[end.pozX][begin.pozY];
-
-                }
-                else if (moved.name.equals("Pawn") && last.getPromotedPiece() != null)
-                {
-                    Piece promoted = this.squares[end.pozX][end.pozY].piece;
-                    promoted.square = null;
-                    this.squares[end.pozX][end.pozY].piece = null;
-                }
-
-                //check one more move back for en passant
-                Move oneMoveEarlier = this.moves_history.getLastMoveFromHistory();
-                if (oneMoveEarlier != null && oneMoveEarlier.wasPawnTwoFieldsMove())
-                {
-                    Piece canBeTakenEnPassant = this.squares[oneMoveEarlier.getTo().pozX][oneMoveEarlier.getTo().pozY].piece;
-                    if (canBeTakenEnPassant.name.equals("Pawn"))
-                    {
-                        this.twoSquareMovedPawn = (Pawn) canBeTakenEnPassant;
-                    }
-                }
-
-                if (taken != null && !last.wasEnPassant())
-                {
-                    this.squares[end.pozX][end.pozY].piece = taken;
-                    taken.square = this.squares[end.pozX][end.pozY];
-                }
-                else
-                {
-                    this.squares[end.pozX][end.pozY].piece = null;
-                }
-
-                if (refresh)
-                {
-                    this.unselect();//unselect square
-                    repaint();
-                }
-
-            }
-            catch (java.lang.ArrayIndexOutOfBoundsException exc)
-            {
-                return false;
-            }
-            catch (java.lang.NullPointerException exc)
-            {
-                return false;
-            }
-
-            return true;
+            return false;
+        }
+        Square from = liveSquare(last.getFrom());
+        Piece moved = last.getMovedPiece();
+        if (last.isStalemate())
+        {
+            from.setPiece(moved);
+            kings.put(moved.player.color, (King) moved);
         }
         else
         {
-            return false;
+            undoMove(last, from, liveSquare(last.getTo()));
+        }
+        Move previous = moves_history.getLastMoveFromHistory();
+        twoSquareMovedPawn = previous != null && previous.wasPawnTwoFieldsMove()
+                ? (Pawn) previous.getMovedPiece() : null;
+        if (refresh)
+        {
+            unselect();
+        }
+        return true;
+    }
+
+    private void undoMove(Move last, Square from, Square to)
+    {
+        Piece moved = last.getMovedPiece();
+        from.setPiece(moved);
+        setMovedFlag(moved, last.pieceHadMoved);
+        to.piece = null;
+
+        if (last.getCastlingMove() != castling.none)
+        {
+            int direction = Integer.signum(to.pozX - from.pozX);
+            Square rookFrom = castlingRookSquare(from, direction);
+            Square rookTo = offset(from, direction, 0);
+            rookFrom.setPiece(rookTo.piece);
+            rookTo.piece = null;
+            setMovedFlag(rookFrom.piece, false);
+        }
+        if (last.getPromotedPiece() != null)
+        {
+            last.getPromotedPiece().square = null;
+        }
+        if (last.getTakenPiece() != null)
+        {
+            Square captureSquare = last.wasEnPassant() ? last.getEnPassantCapture() : to;
+            captureSquare.setPiece(last.getTakenPiece());
         }
     }
 
@@ -807,7 +910,8 @@ public class Chessboard extends JPanel
     {
         if (this.settings.isRenderLabels())
         {
-            return new Point(this.topLeft.x + this.upDownLabel.getHeight(null), this.topLeft.y + this.upDownLabel.getHeight(null));
+            int margin = upDownLabel == null ? 0 : upDownLabel.getHeight(null);
+            return new Point(topLeft.x + margin, topLeft.y + margin);
         }
         return this.topLeft;
     }
@@ -815,6 +919,14 @@ public class Chessboard extends JPanel
     @Override
     public void paintComponent(Graphics g)
     {
+        super.paintComponent(g);
+        if (isThreePlayer())
+        {
+            Graphics2D regionalGraphics = (Graphics2D) g.create();
+            paintRegions(regionalGraphics);
+            regionalGraphics.dispose();
+            return;
+        }
         Graphics2D g2d = (Graphics2D) g;
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         Point topLeftPoint = this.getTopLeftPoint();
@@ -861,6 +973,106 @@ public class Chessboard extends JPanel
         }
     }/*--endOf-paint--*/
 
+
+    private void paintRegions(Graphics2D g)
+    {
+        double radius = regionalRadius();
+        if (radius <= 0)
+        {
+            return;
+        }
+        double centerX = getWidth() / 2.0;
+        double centerY = getHeight() / 2.0;
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        Graphics2D board = (Graphics2D) g.create();
+        try
+        {
+            board.translate(centerX, centerY);
+            board.scale(radius, radius);
+            paintRegionalPolygons(board);
+        }
+        finally
+        {
+            board.dispose();
+        }
+
+        for (RegionalBoardGeometry.Cell cell : regionalGeometry.cells)
+        {
+            if (cell.square.piece != null)
+            {
+                int size = Math.max(1, (int) Math.round(cell.clearance * 1.8 * radius));
+                int x = (int) Math.round(centerX + cell.center.x * radius - size / 2.0);
+                int y = (int) Math.round(centerY + cell.center.y * radius - size / 2.0);
+                g.drawImage(cell.square.piece.orgImage, x, y, size, size, this);
+            }
+        }
+        paintRegionalNames(g, centerX, centerY, radius);
+    }
+
+    private void paintRegionalPolygons(Graphics2D g)
+    {
+        g.setColor(SURROUND);
+        g.fill(OUTER_RIM);
+        g.setColor(DARK_CELL);
+        g.setStroke(new BasicStroke(0.007f));
+        g.draw(INNER_RIM);
+        // A continuous dark base keeps the surround from showing through antialiased tile edges.
+        g.fill(regionalGeometry.outline);
+        for (RegionalBoardGeometry.Cell cell : regionalGeometry.cells)
+        {
+            g.setColor(cell.isLight() ? LIGHT_CELL : DARK_CELL);
+            g.fill(cell.polygon);
+        }
+        List<Square> legal = activeSquare == null || activeSquare.piece == null
+                ? Collections.emptyList() : activeSquare.piece.allMoves();
+        for (RegionalBoardGeometry.Cell cell : regionalGeometry.cells)
+        {
+            Piece piece = cell.square.piece;
+            if (piece instanceof King && ((King) piece).isChecked())
+            {
+                g.setColor(CHECKED_CELL);
+                g.fill(cell.polygon);
+            }
+            if (cell.square == activeSquare || legal.contains(cell.square))
+            {
+                g.setColor(cell.square == activeSquare ? SELECTED_CELL : LEGAL_CELL);
+                g.fill(cell.polygon);
+            }
+            if (piece != null)
+            {
+                double baseRadius = cell.clearance * 0.85;
+                g.setColor(PIECE_BASES[piece.player.color.ordinal()]);
+                g.fill(new Ellipse2D.Double(cell.center.x - baseRadius, cell.center.y - baseRadius,
+                        2 * baseRadius, 2 * baseRadius));
+            }
+        }
+    }
+
+    private void paintRegionalNames(Graphics2D g, double centerX, double centerY, double radius)
+    {
+        if (radius < 105)
+        {
+            return;
+        }
+        Player[] players = {settings.getPlayerWhite(), settings.getPlayerBlack(), settings.getPlayerNeutral()};
+        g.setFont(getFont().deriveFont(Font.BOLD, (float) Math.min(15, Math.max(10, radius * 0.058))));
+        FontMetrics metrics = g.getFontMetrics();
+        for (int region = 0; region < players.length; region++)
+        {
+            Player player = players[region];
+            String name = player.name.isEmpty() ? Moves.regionLabel(region) : player.name;
+            Point2D.Double anchor = regionalGeometry.labelPosition(region);
+            int x = (int) Math.round(centerX + anchor.x * radius);
+            int y = (int) Math.round(centerY + anchor.y * radius);
+            int width = (int) (radius * 0.23);
+            Graphics2D label = (Graphics2D) g.create(x - width / 2, y - metrics.getHeight() / 2,
+                    width, metrics.getHeight());
+            label.setColor(DARK_CELL);
+            label.drawString(name, Math.max(0, (width - metrics.stringWidth(name)) / 2), metrics.getAscent());
+            label.dispose();
+        }
+    }
 
     public void resizeChessboard(int height)
     {
