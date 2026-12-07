@@ -126,6 +126,29 @@ public class CrossRegionAndStalemateTest
     }
 
     @Test
+    public void aNonActivePlayerMadeStalematedByAMoveIsEliminatedAndCanBeLoaded() throws IOException
+    {
+        BoardSetup setup = BoardSetup.empty(BoardTopology.THREE_PLAYER)
+                .place(KING, 0, 4, 0, TOP).place(KING, 1, 0, 0, BOTTOM).place(KING, 2, 4, 0, THIRD)
+                .place(QUEEN, 1, 1, 3, THIRD);
+        Game game = start(setup, 2);
+        Player black = game.settings.getPlayerBlack();
+        assertFalse(game.chessboard.isKingInCheck(black.color));
+        assertTrue(game.chessboard.hasLegalMove(black));
+
+        assertTrue(game.playMove(at(game, 1, 1, 3), at(game, 1, 1, 2)));
+
+        assertFalse(game.chessboard.hasKing(black));
+        assertSame(game.settings.getPlayerWhite(), game.getActivePlayer());
+        assertNull(game.getWinner());
+        File saved = files.newFile("non-active-stalemate.jchess");
+        save(game, saved);
+        Game loaded = Game.readSavedGame(saved);
+        assertFalse(loaded.chessboard.hasKing(loaded.settings.getPlayerBlack()));
+        assertSame(loaded.settings.getPlayerWhite(), loaded.getActivePlayer());
+    }
+
+    @Test
     public void aSeamMoveAutomaticallyEliminatesTheIncomingSideAndRetainedPiecesAreInert()
     {
         Game game = start(seamThenStalemate(), 2);
