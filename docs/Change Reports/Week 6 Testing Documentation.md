@@ -1,15 +1,10 @@
 # Week 6: Documentation and Testing Change Report
 
-This report covers the four local commits on `17_SJ_S7_special_rules` that were ahead of `origin/17_SJ_S7_special_rules` when this report was prepared. The report file itself is not part of those commits.
+This report summarizes the configuration, network testing, test-output, and documentation work.
 
-## 1. Changes covered
+## 1. Branch
 
-| Commit | Change |
-|---|---|
-| `a39711b` | Refactor config file handling to use a dedicated method for path retrieval |
-| `a0332c7` | Add Network Test for 2Player Chess |
-| `07b59f1` | Remove a print statement for better build log |
-| `90645e5` | Improve Test Documentation |
+The work is on branch `29_SJ_Testing_and_Documentation`, based on `DEV`.
 
 ## 2. Configuration file path
 
@@ -30,11 +25,11 @@ The theme-name debug print in [`GUI.java`](../../joChess-1.0.1-sources/jchess/GU
 
 ## 5. Test inventory documentation
 
-[`Tests.md`](../../Tests.md) now documents the test suites by type and numbers the 51 JUnit tests and 10 standalone checks. The change also clarifies in [`BoardSetupTest.java`](../../tests/jchess/BoardSetupTest.java) that column `8` is rejected because valid zero-indexed columns are `0` through `7`; that check does not independently assert board dimensions.
+[`Tests.md`](../../Tests.md) documents the test suites by type and numbers 51 JUnit test cases and 10 standalone checks, including tests associated with the separate S7 changes. The change also clarifies in [`BoardSetupTest.java`](../../tests/jchess/BoardSetupTest.java) that column `8` is rejected because valid zero-indexed columns are `0` through `7`; that check does not independently assert board dimensions.
 
 ## 6. Verification
 
-- `mvn --batch-mode --no-transfer-progress test` — **51 tests passed**, with 0 failures, 0 errors, and 0 skipped.
+- On `29_SJ_Testing_and_Documentation`, `mvn --batch-mode --no-transfer-progress test` — **39 tests passed**, with 0 failures, 0 errors, and 0 skipped. The separate S7 test changes are not included on this branch yet.
 - `java -cp "target\test-classes;target\classes" jchess.BoardSetupTest` — **all 10 standalone checks passed**.
 - `mvn --batch-mode --no-transfer-progress -Dtest=BoardTopologyTest test` — **4 tests passed**; the repeated theme-name output was no longer present.
 
