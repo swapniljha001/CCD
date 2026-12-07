@@ -67,14 +67,15 @@ public class BoardSetupTest
         check("small test setup has only the pieces we placed", same(draw(small), expectSmall));
         check("small test setup did not change the normal setup", same(draw(BoardSetup.standard(false)), normal));
 
+        // Coordinates are zero-indexed; this checks rejection of column 8, not board dimensions directly.
         try
         {
             BoardSetup.empty().place(BoardSetup.Type.PAWN, 8, 0, BoardSetup.Side.TOP);
-            check("rejects column 8 (board stays 8 x 8)", false);
+            check("rejects column 8 (valid columns are 0-7)", false);
         }
         catch (IllegalArgumentException e)
         {
-            check("rejects column 8 (board stays 8 x 8)", true);
+            check("rejects column 8 (valid columns are 0-7)", true);
         }
         try
         {
