@@ -29,6 +29,6 @@ public final class WebMain
     public static void main(String[] args) throws IOException
     {
         GameApi api = start(portFrom(args));
-        System.out.println("Three-player chess server on http://127.0.0.1:" + api.port());
+        System.out.println("Three-player chess server on http://" + api.host() + ":" + api.port());
     }
 }

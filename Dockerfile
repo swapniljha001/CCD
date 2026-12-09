@@ -14,4 +14,7 @@ WORKDIR /app
 COPY --from=build /src/target/MyOpenChess-standalone.jar ./app.jar
 # WebMain starts the game API without any window; the container listens on 8080.
 EXPOSE 8080
+# Listen on all interfaces inside the container, so the web container can reach the game.
+# Outside Docker nothing changes: without JCHESS_HOST the server stays on localhost.
+ENV JCHESS_HOST=0.0.0.0
 CMD ["java", "-cp", "app.jar", "jchess.WebMain", "8080"]
