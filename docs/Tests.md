@@ -17,6 +17,10 @@ These tests check focused behavior of board topology, promotion policy, geometry
 9. **`RegionalBoardGeometryTest.everyNeighboringPairSharesFourEdgesWithIdenticalVertices`** ([RegionalBoardGeometryTest.java](tests/jchess/RegionalBoardGeometryTest.java)) — checks neighboring regions share matching cell edges.
 10. **`SettingsTest.settingAndClearingTimeLimitKeepsRelatedValuesConsistent`** ([SettingsTest.java](tests/jchess/SettingsTest.java)) — verifies setting and clearing the game time limit updates related values.
 
+The board-state encapsulation PR adds this unit test:
+
+- **`BoardTopologyTest.boardStorageAndSquareContentsAreNotPublicFields`** ([BoardTopologyTest.java](tests/jchess/BoardTopologyTest.java)) — verifies the chessboard backing array and square piece contents are not publicly exposed.
+
 ## Integration tests
 
 These tests exercise interactions between game rules, board state, move history, and persistence.
@@ -88,5 +92,5 @@ These checks use `main` rather than JUnit, so Maven Surefire does not include th
 
 ## Validation results
 
-- `mvn --batch-mode --no-transfer-progress test` — passed: all 51 numbered JUnit tests, 0 failures, 0 errors, 0 skipped.
+- `mvn --batch-mode --no-transfer-progress test` — the last recorded run passed all 51 numbered JUnit tests, 0 failures, 0 errors, 0 skipped. This run predates `BoardTopologyTest.boardStorageAndSquareContentsAreNotPublicFields`; rerun after the encapsulation PR is integrated to record the updated total.
 - The standalone `BoardSetupTest` command — passed: all 10 numbered checks.
