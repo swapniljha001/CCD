@@ -26,6 +26,11 @@ public final class WebMain
         return args.length > 0 ? Integer.parseInt(args[0]) : DEFAULT_PORT;
     }
 
+    /**
+     * Starts the server. The optional first argument is the port.
+     * @param args command line arguments
+     * @throws IOException when the port cannot be opened
+     */
     public static void main(String[] args) throws IOException
     {
         GameApi api = start(portFrom(args));
