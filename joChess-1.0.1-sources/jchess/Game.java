@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.awt.event.ComponentListener;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -187,12 +188,21 @@ public class Game extends JPanel implements MouseListener, ComponentListener
                 Square from = loaded.resolve(action.from);
                 if (action.to == null)
                 {
-                    if (!(from.piece instanceof King) || from.piece.player != loaded.getActivePlayer())
+                    if (!(from.piece instanceof King))
                     {
-                        throw new IllegalStateException("Invalid stalemate action");
+                        throw new IllegalStateException("Invalid elimination action");
                     }
-                    loaded.recordStalemate();
-                    loaded.advanceTurn(false);
+                    Player eliminated = from.piece.player;
+                    boolean wasActive = eliminated == loaded.getActivePlayer();
+                    loaded.recordElimination(eliminated);
+                    if (wasActive)
+                    {
+                        loaded.advanceTurn(false);
+                    }
+                    else
+                    {
+                        loaded.resolveIncomingTurn(false);
+                    }
                 }
                 else if (!loaded.playMove(from, loaded.resolve(action.to), false, false))
                 {
@@ -395,6 +405,19 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         return this.activePlayer;
     }
 
+    /** Eliminates the active player in a three-player game. */
+    public boolean resign(Player player)
+    {
+        if (!chessboard.isThreePlayer() || blockedChessboard || winner != null
+                || player == null || player != activePlayer || !chessboard.hasKing(player))
+        {
+            return false;
+        }
+        recordElimination(player);
+        advanceTurn(true);
+        return true;
+    }
+
     /** Method to go to next move (checks if game is local/network etc.)
      */
     public void nextMove()
@@ -421,30 +444,82 @@ public class Game extends JPanel implements MouseListener, ComponentListener
 
     private void resolveIncomingTurn(boolean detectStalemate)
     {
-        while (detectStalemate && chessboard.activePlayerCount() > 1 && isActivePlayerStalemated())
+        while (detectStalemate && chessboard.activePlayerCount() > 1 && isPlayerImmobile(activePlayer))
         {
-            chessboard.recordStalemate(activePlayer);
+            Player eliminated = activePlayer;
+            recordElimination(eliminated);
             switchActive();
         }
+        resolveWinner();
+    }
+
+    private void resolveNewEliminations(Player mover, List<Player> immobileBefore)
+    {
+        int first = clockwisePlayers.indexOf(activePlayer);
+        for (int step = 0; step < clockwisePlayers.size(); step++)
+        {
+            Player candidate = clockwisePlayers.get((first + step) % clockwisePlayers.size());
+            boolean isIncomingPlayer = candidate == activePlayer;
+            if (candidate != mover && (isIncomingPlayer || !immobileBefore.contains(candidate))
+                    && isPlayerImmobile(candidate))
+            {
+                recordElimination(candidate);
+                if (candidate == activePlayer && chessboard.activePlayerCount() > 1)
+                {
+                    switchActive();
+                }
+            }
+        }
+        resolveWinner();
+        updateRegionalStatus();
+    }
+
+    private List<Player> findImmobilePlayers()
+    {
+        List<Player> immobile = new ArrayList<Player>();
+        for (Player player : clockwisePlayers)
+        {
+            if (isPlayerImmobile(player))
+            {
+                immobile.add(player);
+            }
+        }
+        return immobile;
+    }
+
+    private void resolveWinner()
+    {
         if (chessboard.activePlayerCount() == 1)
         {
-            winner = activePlayer;
+            for (Player player : clockwisePlayers)
+            {
+                if (chessboard.hasKing(player))
+                {
+                    winner = player;
+                    activePlayer = player;
+                    break;
+                }
+            }
             blockedChessboard = true;
         }
-    }
-
-    private boolean isActivePlayerStalemated()
-    {
-        return !chessboard.isKingInCheck(activePlayer.color) && !chessboard.hasLegalMove(activePlayer);
-    }
-
-    private void recordStalemate()
-    {
-        if (blockedChessboard || chessboard.activePlayerCount() < 2 || !isActivePlayerStalemated())
+        else if (!chessboard.hasKing(activePlayer))
         {
-            throw new IllegalStateException("The active player is not stalemated");
+            switchActive();
         }
-        chessboard.recordStalemate(activePlayer);
+    }
+
+    private boolean isPlayerImmobile(Player player)
+    {
+        return chessboard.hasKing(player) && !chessboard.hasLegalMove(player);
+    }
+
+    private void recordElimination(Player player)
+    {
+        if (player == null || !chessboard.hasKing(player) || chessboard.activePlayerCount() < 2)
+        {
+            throw new IllegalStateException("The player cannot be eliminated");
+        }
+        chessboard.recordStalemate(player);
     }
 
     /** Validates and applies a move received with classic board coordinates. */
@@ -467,12 +542,23 @@ public class Game extends JPanel implements MouseListener, ComponentListener
         {
             return false;
         }
+        Player mover = from.piece.player;
+        List<Player> immobileBefore = chessboard.isThreePlayer() && detectStalemate
+                ? findImmobilePlayers() : null;
         if (sendToNetwork)
         {
             client.sendMove(from.pozX, from.pozY, to.pozX, to.pozY);
         }
         chessboard.move(from, to);
-        advanceTurn(detectStalemate);
+        if (chessboard.isThreePlayer() && detectStalemate)
+        {
+            advanceTurn(false);
+            resolveNewEliminations(mover, immobileBefore);
+        }
+        else
+        {
+            advanceTurn(detectStalemate);
+        }
         return true;
     }
 

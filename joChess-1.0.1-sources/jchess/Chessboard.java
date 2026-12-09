@@ -367,19 +367,27 @@ public class Chessboard extends JPanel
 
     Square enPassantCapture(Square from, Square to)
     {
-        // Regional eligibility awaits a decision on which active turn may capture.
-        if (isThreePlayer() || twoSquareMovedPawn == null || !(from.piece instanceof Pawn)
-                || to.piece != null || twoSquareMovedPawn.player == from.piece.player)
+        if (twoSquareMovedPawn == null || twoSquareMovedPawn.square == null || from.piece == null
+                || !(from.piece instanceof Pawn) || to.piece != null
+                || twoSquareMovedPawn.player == from.piece.player)
+        {
+            return null;
+        }
+        if (isThreePlayer() && (from.getRegion() != to.getRegion()
+                || from.getRegion() != twoSquareMovedPawn.square.getRegion()))
         {
             return null;
         }
         int fileDelta = to.pozX - from.pozX;
-        if (Math.abs(fileDelta) != 1 || offset(from, fileDelta, from.piece.player.pawnDirection()) != to)
+        int direction = isThreePlayer()
+                ? ((Pawn) from.piece).forwardDirection() : from.piece.player.pawnDirection();
+        if (Math.abs(fileDelta) != 1 || offset(from, fileDelta, direction) != to)
         {
             return null;
         }
         Square beside = offset(from, fileDelta, 0);
-        return beside == twoSquareMovedPawn.square && beside.piece == twoSquareMovedPawn ? beside : null;
+        return beside == twoSquareMovedPawn.square && beside.piece == twoSquareMovedPawn
+                && (!isThreePlayer() || beside.getRegion() == from.getRegion()) ? beside : null;
     }
 
     private boolean isCastlingMove(Square from, Square to)

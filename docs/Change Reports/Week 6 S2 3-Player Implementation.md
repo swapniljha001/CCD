@@ -7,6 +7,12 @@
   - Regional promotion destinations and en passant eligibility when the next player moves, is skipped, or is eliminated.
   - The removal policy for a checkmated or resigning player, legacy two-player imports, and automatic draw rules.
 
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+S7 resolved the checkmate, resignation, turn-skipping, and en-passant questions
+listed here. Details are recorded next to the corresponding questions below.
+Legacy two-player imports and automatic draw rules remain open.
+
 Issue #12 originally described an import. The revised scope converts the game and build already in DEV.
 
 ## Step 1 · Board and baseline
@@ -179,9 +185,40 @@ The Swing New Game flow instantiates DEV's `Game` with the regional board. `Ches
 ### Rules pending team decisions
 
 - **Regional promotion.** Confirm which opposing edge squares trigger promotion.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+D5 specifies the back rank of an opponent's region and use of the existing
+`PromotionChooser`. Three-player promotion is deferred to Milestone 2 because
+regional move history and save/load do not preserve the selected piece. Manjit's
+exact D5 wording approval remains required before merge.
+
 - **Regional en passant.** Confirm the eligible active turn and what happens if the next player declines, is skipped, or is eliminated.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+D6 limits en passant to the next player's immediately following move in the
+same region. If that move does not capture en passant, the opportunity expires.
+History supports undo, redo, and save/load. Manjit's exact D6 wording approval
+remains required before merge.
+
 - **Checkmate.** Check and mate can be identified. Confirm the removal policy for a checkmated player and their pieces before enabling automatic mate elimination.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+A checkmated player is eliminated by removing their king immediately; their
+other pieces remain as blockers. Eliminated players' turns are skipped, and all
+opponents made immobile by the same move are resolved before choosing a winner.
+
 - **Resignation.** Confirm how the resigning player's remaining pieces are handled before applying regional resignation.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+Only the active player may resign, including while in check. The king is removed,
+the player's other pieces remain as blockers, and the last surviving king wins.
+
+**Still open:** the exact automatic draw rules and the policy for importing
+legacy two-player saves. S7 did not implement either.
 
 ## Issue #13 · Three-player regression tests
 

@@ -182,7 +182,6 @@ public class Settings implements Serializable
         {
             result = key;
         }
-        System.out.println(Settings.loc.getLocale().toString());
         return result;
     }
 }
