@@ -29,6 +29,7 @@ public class GameApi
     private final Supplier<GameService> newGame;
     private HttpServer server;
 
+    /** Creates the web layer. Each new game it starts is a real GameService. */
     public GameApi()
     {
         this(GameService::new);
@@ -40,7 +41,11 @@ public class GameApi
         this.newGame = newGame;
     }
 
-    /** Starts listening. Use port 0 to let the system pick a free port. */
+    /**
+     * Starts listening. Use port 0 to let the system pick a free port.
+     * @param port the port to listen on
+     * @throws IOException when the port cannot be opened
+     */
     public void start(int port) throws IOException
     {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
@@ -48,11 +53,16 @@ public class GameApi
         server.start();
     }
 
+    /**
+     * Returns the port the server listens on. Call it after start.
+     * @return the port number
+     */
     public int port()
     {
         return server.getAddress().getPort();
     }
 
+    /** Stops the server at once. */
     public void stop()
     {
         server.stop(0);
