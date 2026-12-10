@@ -108,6 +108,93 @@ function rawState(extra) {
         await m.move(id, { region: 1, file: 0, rank: 1 }, { region: 1, file: 0, rank: 2 });
         assert.strictEqual((await m.getState(id)).turn, 2);
     });
+    const save = require('../js/save.js');
+
+    const PAWN = (region, file, rank) => ({ region, file, rank });
+    async function playedGame(rng) {
+        const m = mock.createMock(rng || (() => 0.0));
+        const id = await m.newGame();
+        const moves = [
+            { from: PAWN(0, 0, 1), to: PAWN(0, 0, 2) },
+            { from: PAWN(1, 0, 1), to: PAWN(1, 0, 2) },
+            { from: PAWN(2, 0, 1), to: PAWN(2, 0, 2) },
+            { from: PAWN(0, 1, 1), to: PAWN(0, 1, 2) }
+        ];
+        for (const move of moves) {
+            await m.move(id, move.from, move.to);
+        }
+        const state = await m.getState(id);
+        return { client: m, id, moves, state };
+    }
+
+    await test('save: a played game round-trips through the file format', async () => {
+        const game = await playedGame();
+        const file = save.build(game.state, game.moves, 0, '2026-12-10T21:00:00.000Z');
+        const text = save.toText(file);
+        assert.strictEqual(file.format, 'galahad-page-save');
+        assert.strictEqual(file.version, 1);
+        assert.strictEqual(file.moveCount, 4);
+        assert.strictEqual(file.gameId, game.id);
+        const loaded = save.parse(text);
+        assert.strictEqual(loaded.starter, 0);
+        assert.strictEqual(loaded.moveCount, 4);
+        assert.deepStrictEqual(loaded.moves, game.moves);
+        assert.strictEqual(loaded.position, save.fingerprint(game.state));
+        assert.ok(text.indexOf('\n  "moves"') > 0, 'the file is indented JSON');
+    });
+    await test('save: the file name carries the game and the moment', () => {
+        const file = save.build({ id: '7', cells: {}, turn: 0, over: false, winner: null }, [], 0, '2026-12-10T21:00:00.000Z');
+        assert.strictEqual(save.fileName(file), 'three-player-chess-7-2026-12-10T21-00-00-000Z.json');
+    });
+    await test('save: build refuses to save before there is a game', () => {
+        assert.throws(() => save.build(null, [], 0), /no game to save/);
+        assert.throws(() => save.build({ id: '1', cells: {} }, [], null), /which player started/);
+    });
+    await test('save: parse rejects text that is not JSON', () => {
+        assert.throws(() => save.parse('this is not a save'), /not valid JSON/);
+    });
+    await test('save: parse rejects a file from another program', () => {
+        assert.throws(() => save.parse('{"format":"something-else","version":1}'), /not a saved game from this page/);
+    });
+    await test('save: parse rejects an edited move count', async () => {
+        const game = await playedGame();
+        const raw = JSON.parse(save.toText(save.build(game.state, game.moves, 0)));
+        raw.moveCount = 9;
+        assert.throws(() => save.parse(JSON.stringify(raw)), /says 9 moves but lists 4/);
+    });
+    await test('save: parse rejects a move that is off the board', async () => {
+        const game = await playedGame();
+        const raw = JSON.parse(save.toText(save.build(game.state, game.moves, 0)));
+        raw.moves[2].to.file = 9;
+        assert.throws(() => save.parse(JSON.stringify(raw)), /Move 3 in this save is not a square/);
+    });
+    await test('save: replay rebuilds the same position through the service', async () => {
+        const game = await playedGame();
+        const loaded = save.parse(save.toText(save.build(game.state, game.moves, 0)));
+        const replayed = await save.replay(game.client, loaded);
+        assert.strictEqual(save.fingerprint(replayed.state), loaded.position);
+        assert.strictEqual(replayed.state.turn, game.state.turn);
+        assert.strictEqual(replayed.moves.length, 4);
+        assert.notStrictEqual(replayed.id, game.id, 'a load plays the moves into a fresh game');
+    });
+    await test('save: replay refuses moves that do not lead to the recorded position', async () => {
+        const game = await playedGame();
+        const loaded = save.parse(save.toText(save.build(game.state, game.moves, 0)));
+        loaded.position = 'x#' + loaded.position.split('#')[1];
+        await assert.rejects(save.replay(game.client, loaded), /do not lead to the position it records/);
+    });
+    await test('save: replay reports the move number when the service rejects a saved move', async () => {
+        const game = await playedGame();
+        const loaded = save.parse(save.toText(save.build(game.state, game.moves, 0)));
+        loaded.moves[1] = { from: PAWN(2, 7, 3), to: PAWN(2, 7, 2) };
+        await assert.rejects(save.replay(game.client, loaded), /Move 2 in this save was rejected/);
+    });
+    await test('save: replay gives up when the service never starts with the saved player', async () => {
+        const game = await playedGame();
+        const loaded = save.parse(save.toText(save.build(game.state, game.moves, 0)));
+        loaded.starter = 1;
+        await assert.rejects(save.replay(game.client, loaded, 3), /kept starting the game with another player/);
+    });
     console.log(passed + ' passed');
 })();
 
