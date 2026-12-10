@@ -31,6 +31,8 @@
         var state = null;
         var selected = null;
         var busy = false;
+        var starter = null;
+        var moves = [];
 
         function say(text, isError) {
             messageElement.textContent = text || '';
@@ -85,6 +87,7 @@
             }).then(function (fresh) {
                 state = fresh;
                 selected = null;
+                moves.push({ from: from, to: to });
                 say('Move played.');
             }, function (error) {
                 selected = null;
@@ -104,6 +107,8 @@
             }).then(function (fresh) {
                 state = fresh;
                 selected = null;
+                starter = fresh.turn;
+                moves = [];
                 say('New game started. Players move clockwise.');
             }, function (error) {
                 say(error.message, true);
