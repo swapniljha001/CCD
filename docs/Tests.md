@@ -17,10 +17,6 @@ These tests check focused behavior of board topology, promotion policy, geometry
 9. **`RegionalBoardGeometryTest.everyNeighboringPairSharesFourEdgesWithIdenticalVertices`** ([RegionalBoardGeometryTest.java](../tests/jchess/RegionalBoardGeometryTest.java)) — checks neighboring regions share matching cell edges.
 10. **`SettingsTest.settingAndClearingTimeLimitKeepsRelatedValuesConsistent`** ([SettingsTest.java](../tests/jchess/SettingsTest.java)) — verifies setting and clearing the game time limit updates related values.
 
-The board-state encapsulation PR adds this unit test:
-
-- **`BoardTopologyTest.boardStorageAndSquareContentsAreNotPublicFields`** ([BoardTopologyTest.java](../tests/jchess/BoardTopologyTest.java)) — verifies the chessboard backing array and square piece contents are not publicly exposed.
-
 ## Integration tests
 
 These tests exercise interactions between game rules, board state, move history, and persistence.
