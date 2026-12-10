@@ -67,13 +67,37 @@ function rawState(extra) {
         const fake = () => Promise.reject(new TypeError('Failed to fetch'));
         await assert.rejects(api.createClient('http://x', fake).newGame(), /Cannot reach the game service/);
     });
-    await test('layout: three blocks, rank 3 edges form a triangle, nothing off screen', () => {
-        const l = board.layout(50);
-        assert.strictEqual(l.blocks.length, 3);
-        l.blocks.forEach(b => { assert.ok(b.left > -1 && b.top > -1); });
-        assert.ok(l.width > 0 && l.height > 0);
-        // blocks 120 degrees apart
-        assert.deepStrictEqual(l.blocks.map(b => b.angle), [0, 120, 240]);
+    await test('geometry: 96 cells and 3 outlines, everything inside the surround circle', () => {
+        const g = board.geometry();
+        assert.strictEqual(g.cells.length, 96);
+        assert.strictEqual(g.outlines.length, 3);
+        assert.strictEqual(g.labels.length, 3);
+        for (let region = 0; region < 3; region++)
+            assert.strictEqual(g.cells.filter(c => c.region === region).length, 32);
+        g.cells.forEach(c => c.corners.forEach(p => assert.ok(Math.hypot(p.x, p.y) < 1)));
+        [3, 4].forEach(file => assert.ok(g.cells.some(c => c.file === file && c.rank === 3 &&
+            c.corners.some(p => Math.hypot(p.x, p.y) < 1e-9))));
+    });
+    await test('geometry: same numbers as RegionalBoardGeometry.java (region 0 faces down)', () => {
+        const g = board.geometry();
+        const close = (p, x, y) => { assert.ok(Math.abs(p.x - x) < 1e-9 && Math.abs(p.y - y) < 1e-9); };
+        close(g.outlines[0][0], -0.59, 0.74);
+        close(g.outlines[0][1], 0.59, 0.74);
+        close(g.outlines[0][2], Math.sqrt(3) / 2 * 0.54, 0.27);
+        close(g.outlines[0][3], 0, 0);
+        close(g.labels[0], 0, 0.865);
+        close(g.outlines[1][0], -0.5 * -0.59 - Math.sqrt(3) / 2 * 0.74, Math.sqrt(3) / 2 * -0.59 - 0.5 * 0.74);
+    });
+    await test('piece images: desktop theme pictures, black set only for the black player', () => {
+        assert.strictEqual(board.pieceImage({ type: 'KING', player: 0 }), 'theme/default/images/King-W.png');
+        assert.strictEqual(board.pieceImage({ type: 'KING', player: 2 }), 'theme/default/images/King-W.png');
+        assert.strictEqual(board.pieceImage({ type: 'KING', player: 1 }), 'theme/default/images/King-B.png');
+        ['KING', 'QUEEN', 'ROOK', 'BISHOP', 'KNIGHT', 'PAWN'].forEach(t => {
+            ['-W', '-B'].forEach(side => {
+                const file = require('path').join(__dirname, '..', board.pieceImage({ type: t, player: side === '-B' ? 1 : 0 }));
+                assert.ok(require('fs').existsSync(file), 'missing ' + file);
+            });
+        });
     });
     await test('mock: turn order is clockwise and wrong-turn move is rejected with a reason', async () => {
         const m = mock.createMock(() => 0.0); // player 0 starts
@@ -86,3 +110,4 @@ function rawState(extra) {
     });
     console.log(passed + ' passed');
 })();
+
