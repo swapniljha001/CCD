@@ -28,6 +28,7 @@ public class GameApi
     private final AtomicInteger nextId = new AtomicInteger(1);
     private final Supplier<GameService> newGame;
     private HttpServer server;
+    private String bindHost;
 
     public GameApi()
     {
@@ -43,7 +44,8 @@ public class GameApi
     /** Starts listening. Use port 0 to let the system pick a free port. */
     public void start(int port) throws IOException
     {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        bindHost = System.getenv().getOrDefault("JCHESS_HOST", "127.0.0.1");
+        server = HttpServer.create(new InetSocketAddress(bindHost, port), 0);
         server.createContext("/", this::handle);
         server.start();
     }
@@ -51,6 +53,12 @@ public class GameApi
     public int port()
     {
         return server.getAddress().getPort();
+    }
+
+    /** Returns the address the server listens on, for example 127.0.0.1. */
+    public String host()
+    {
+        return bindHost;
     }
 
     public void stop()
@@ -182,3 +190,4 @@ public class GameApi
         }
     }
 }
+
