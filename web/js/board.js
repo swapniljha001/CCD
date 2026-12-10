@@ -1,8 +1,9 @@
 /*
- * Draws the 96-square three-player board from a game state.
- * Three blocks of 8 files x 4 ranks, one per player, turned 120 degrees around
- * the centre. Rank 3 of every block touches the centre, rank 0 is the home rank.
- * Knows nothing about the network.
+ * Draws the 96-square three-player board from a game state, using the same
+ * round geometry as the desktop window: RegionalBoardGeometry.java computes
+ * the cells there, and this file uses the same constants and formulas so the
+ * page shows the same board. Three regions of 8 files x 4 ranks meet at the
+ * centre of a circle. Knows nothing about the network.
  */
 (function (root) {
     'use strict';
@@ -10,37 +11,103 @@
     var FILES = 8;
     var RANKS = 4;
     var REGIONS = 3;
-    var GLYPHS = { KING: '\u265A', QUEEN: '\u265B', ROOK: '\u265C', BISHOP: '\u265D', KNIGHT: '\u265E', PAWN: '\u265F' };
+    // The piece pictures are the desktop theme images, copied into the page so the
+    // browser can load them: joChess-1.0.1-sources/jchess/theme/default/images.
+    // The desktop gives the black player the black set and every other player the
+    // white set (Piece.setImage), so the page does the same.
+    var PIECE_IMAGE_DIR = 'theme/default/images/';
+    var TITLES = { KING: 'King', QUEEN: 'Queen', ROOK: 'Rook', BISHOP: 'Bishop', KNIGHT: 'Knight', PAWN: 'Pawn' };
+    var NAMES = ['White', 'Black', 'Neutral'];
+    var SVG_NS = 'http://www.w3.org/2000/svg';
 
-    // Position of every block, for squares of the given size in pixels.
-    function layout(size) {
-        var width = FILES * size;
-        var height = RANKS * size;
-        var inner = width / (2 * Math.sqrt(3));
-        var distance = inner + height / 2;
-        var blocks = [];
-        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (var region = 0; region < REGIONS; region++) {
-            var angle = 120 * region;
-            var radians = angle * Math.PI / 180;
-            var cx = -Math.sin(radians) * distance;
-            var cy = Math.cos(radians) * distance;
-            [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (corner) {
-                var dx = corner[0] * width / 2;
-                var dy = corner[1] * height / 2;
-                var x = cx + dx * Math.cos(radians) - dy * Math.sin(radians);
-                var y = cy + dx * Math.sin(radians) + dy * Math.cos(radians);
-                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-            });
-            blocks.push({ region: region, angle: angle, cx: cx, cy: cy });
+    // Same constants as RegionalBoardGeometry.java, in units of the surround
+    // circle's radius. Region 0 (White) faces down, the others follow clockwise.
+    var SIN_120 = Math.sqrt(3) / 2;
+    var SEAM_LENGTH = 0.54;
+    var BACK_EDGE = 0.74;
+    var BACK_HALF_WIDTH = 0.59;
+
+    function rotate(region, x, y) {
+        var sine = region === 1 ? SIN_120 : -SIN_120;
+        return region === 0 ? { x: x, y: y }
+            : { x: -0.5 * x - sine * y, y: sine * x - 0.5 * y };
+    }
+
+    function interpolate(a, b, fraction) {
+        return { x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction };
+    }
+
+    // Cell corners, region outlines and label anchors, computed once.
+    // Same construction as RegionalBoardGeometry: seams from the centre, a
+    // straight back edge per region, and straight lines between them.
+    function geometry() {
+        var half = FILES / 2;
+        var seams = [];
+        var region, step, file, rank;
+        for (region = 0; region < REGIONS; region++) {
+            var tip = rotate(region, SIN_120 * SEAM_LENGTH, SEAM_LENGTH / 2);
+            var seam = [{ x: 0, y: 0 }];
+            for (step = 1; step <= half; step++) {
+                seam.push(interpolate({ x: 0, y: 0 }, tip, step / half));
+            }
+            seams.push(seam);
         }
-        var pad = size / 2;
-        blocks.forEach(function (block) {
-            block.left = block.cx - minX + pad - width / 2;
-            block.top = block.cy - minY + pad - height / 2;
+        var cells = [];
+        var outlines = [];
+        var labels = [];
+        for (region = 0; region < REGIONS; region++) {
+            var left = seams[(region + 1) % REGIONS];
+            var right = seams[region];
+            var grid = [];
+            for (file = 0; file <= FILES; file++) {
+                var back = rotate(region, BACK_HALF_WIDTH * (2.0 * file / FILES - 1), BACK_EDGE);
+                var front = file < half ? left[half - file] : right[file - half];
+                var column = [];
+                for (rank = 0; rank <= RANKS; rank++) {
+                    column.push(rank === RANKS ? front : interpolate(back, front, rank / RANKS));
+                }
+                grid.push(column);
+            }
+            outlines.push([grid[0][0], grid[FILES][0], right[half], right[0], left[half]]);
+            labels.push(rotate(region, 0, 0.865));
+            for (file = 0; file < FILES; file++) {
+                for (rank = 0; rank < RANKS; rank++) {
+                    cells.push({
+                        region: region, file: file, rank: rank,
+                        corners: [grid[file][rank], grid[file + 1][rank], grid[file + 1][rank + 1], grid[file][rank + 1]],
+                        center: null, clearance: 0
+                    });
+                }
+            }
+        }
+        cells.forEach(function (cell) {
+            var cx = 0, cy = 0;
+            cell.corners.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });
+            cell.center = { x: cx, y: cy };
+            var nearest = Infinity;
+            for (var i = 0; i < 4; i++) {
+                var a = cell.corners[i];
+                var b = cell.corners[(i + 1) % 4];
+                var dx = b.x - a.x;
+                var dy = b.y - a.y;
+                var distance = Math.abs(dx * (cy - a.y) - dy * (cx - a.x)) / Math.hypot(dx, dy);
+                nearest = Math.min(nearest, distance);
+            }
+            cell.clearance = nearest;
         });
-        return { width: maxX - minX + 2 * pad, height: maxY - minY + 2 * pad, blockWidth: width, blockHeight: height, blocks: blocks };
+        return { cells: cells, outlines: outlines, labels: labels };
+    }
+
+    var CACHED = null;
+    function boardGeometry() {
+        if (!CACHED) {
+            CACHED = geometry();
+        }
+        return CACHED;
+    }
+
+    function points(corners) {
+        return corners.map(function (p) { return p.x.toFixed(4) + ',' + p.y.toFixed(4); }).join(' ');
     }
 
     function sameCell(a, b) {
@@ -61,64 +128,95 @@
         return null;
     }
 
+    function el(doc, name, attributes) {
+        var node = doc.createElementNS(SVG_NS, name);
+        Object.keys(attributes || {}).forEach(function (key) {
+            node.setAttribute(key, attributes[key]);
+        });
+        return node;
+    }
+
     function render(container, state, selected, onCellClick, size) {
         var doc = container.ownerDocument;
-        var geometry = layout(size);
+        var geo = boardGeometry();
         var checked = (state.check || []).map(function (player) { return kingCell(state, player); });
         container.innerHTML = '';
-        container.style.width = geometry.width + 'px';
-        container.style.height = geometry.height + 'px';
-        geometry.blocks.forEach(function (block) {
-            var element = doc.createElement('div');
-            element.className = 'region region-' + block.region;
-            element.style.width = geometry.blockWidth + 'px';
-            element.style.height = geometry.blockHeight + 'px';
-            element.style.left = block.left + 'px';
-            element.style.top = block.top + 'px';
-            element.style.transform = 'rotate(' + block.angle + 'deg)';
-            for (var rank = RANKS - 1; rank >= 0; rank--) {
-                for (var file = 0; file < FILES; file++) {
-                    var cell = { region: block.region, file: file, rank: rank };
-                    var square = doc.createElement('button');
-                    square.type = 'button';
-                    square.className = 'square ' + ((file + rank) % 2 === 0 ? 'dark' : 'light');
-                    square.style.width = size + 'px';
-                    square.style.height = size + 'px';
-                    square.style.left = (file * size) + 'px';
-                    square.style.top = ((RANKS - 1 - rank) * size) + 'px';
-                    square.setAttribute('data-region', cell.region);
-                    square.setAttribute('data-file', cell.file);
-                    square.setAttribute('data-rank', cell.rank);
-                    if (sameCell(cell, selected)) {
-                        square.className += ' selected';
-                    }
-                    if (checked.some(function (k) { return sameCell(k, cell); })) {
-                        square.className += ' in-check';
-                    }
-                    var piece = state.cells[block.region + ',' + file + ',' + rank];
-                    if (piece) {
-                        var glyph = doc.createElement('span');
-                        glyph.className = 'piece player-' + piece.player;
-                        glyph.textContent = GLYPHS[piece.type] || '?';
-                        glyph.style.fontSize = Math.round(size * 0.8) + 'px';
-                        glyph.style.transform = 'rotate(' + (-block.angle) + 'deg)';
-                        square.setAttribute('aria-label', PIECE_LABEL(piece));
-                        square.appendChild(glyph);
-                    }
-                    square.addEventListener('click', onCellClick.bind(null, cell));
-                    element.appendChild(square);
-                }
-            }
-            container.appendChild(element);
+        container.style.width = size + 'px';
+        container.style.height = size + 'px';
+        var svg = el(doc, 'svg', { viewBox: '-1.03 -1.03 2.06 2.06', width: size, height: size });
+        svg.appendChild(el(doc, 'circle', { 'class': 'surround', cx: 0, cy: 0, r: 1 }));
+        svg.appendChild(el(doc, 'circle', { 'class': 'rim', cx: 0, cy: 0, r: 0.976 }));
+        geo.outlines.forEach(function (outline) {
+            svg.appendChild(el(doc, 'polygon', { 'class': 'region-base', points: points(outline) }));
         });
+        geo.cells.forEach(function (cell) {
+            var square = el(doc, 'polygon', {
+                'class': 'cell ' + ((cell.file + cell.rank) % 2 === 0 ? 'light' : 'dark'),
+                points: points(cell.corners),
+                'data-region': cell.region,
+                'data-file': cell.file,
+                'data-rank': cell.rank,
+                tabindex: 0,
+                role: 'button'
+            });
+            var piece = state.cells[cell.region + ',' + cell.file + ',' + cell.rank];
+            square.setAttribute('aria-label', PIECE_LABEL(piece, cell));
+            square.addEventListener('click', onCellClick.bind(null, cell));
+            square.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onCellClick(cell);
+                }
+            });
+            svg.appendChild(square);
+            if (sameCell(cell, selected)) {
+                svg.appendChild(el(doc, 'polygon', { 'class': 'overlay selected', points: points(cell.corners) }));
+            }
+            if (checked.some(function (k) { return sameCell(k, cell); })) {
+                svg.appendChild(el(doc, 'polygon', { 'class': 'overlay in-check', points: points(cell.corners) }));
+            }
+            if (piece) {
+                var group = el(doc, 'g', { 'class': 'piece player-' + piece.player });
+                group.appendChild(el(doc, 'circle', {
+                    cx: cell.center.x, cy: cell.center.y, r: (cell.clearance * 0.85).toFixed(4)
+                }));
+                // Same size as the desktop: clearance * 1.8 around the cell centre.
+                var picture = (cell.clearance * 1.8).toFixed(4);
+                group.appendChild(el(doc, 'image', {
+                    href: pieceImage(piece),
+                    x: (cell.center.x - cell.clearance * 0.9).toFixed(4),
+                    y: (cell.center.y - cell.clearance * 0.9).toFixed(4),
+                    width: picture,
+                    height: picture
+                }));
+                svg.appendChild(group);
+            }
+        });
+        geo.labels.forEach(function (anchor, region) {
+            var label = el(doc, 'text', {
+                'class': 'region-name', x: anchor.x, y: anchor.y, 'font-size': 0.055
+            });
+            label.textContent = NAMES[region];
+            svg.appendChild(label);
+        });
+        container.appendChild(svg);
     }
 
-    function PIECE_LABEL(piece) {
-        var names = ['white', 'black', 'neutral'];
-        return names[piece.player] + ' ' + piece.type.toLowerCase();
+    // Path of the desktop theme image for a piece: King-W.png for white and
+    // neutral, King-B.png for black, as on the desktop board.
+    function pieceImage(piece) {
+        return PIECE_IMAGE_DIR + TITLES[piece.type] + (piece.player === 1 ? '-B' : '-W') + '.png';
     }
 
-    var board = { FILES: FILES, RANKS: RANKS, REGIONS: REGIONS, layout: layout, render: render, kingCell: kingCell, sameCell: sameCell };
+    function PIECE_LABEL(piece, cell) {
+        var where = 'region ' + cell.region + ', file ' + cell.file + ', rank ' + cell.rank;
+        if (!piece) {
+            return 'empty square, ' + where;
+        }
+        return NAMES[piece.player].toLowerCase() + ' ' + piece.type.toLowerCase() + ', ' + where;
+    }
+
+    var board = { FILES: FILES, RANKS: RANKS, REGIONS: REGIONS, geometry: boardGeometry, render: render, kingCell: kingCell, sameCell: sameCell, pieceImage: pieceImage };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = board;
     } else {

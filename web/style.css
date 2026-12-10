@@ -8,19 +8,26 @@ button#new-game { padding: 6px 14px; font-size: 1rem; cursor: pointer; }
 .status { font-weight: 600; margin: 8px 0 4px; }
 .message { min-height: 1.4em; margin: 4px 0 8px; }
 .message.error { color: #b00020; font-weight: 600; }
-.board { position: relative; margin: 0 auto; }
-.region { position: absolute; transform-origin: center center; }
-.square { position: absolute; border: 0; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.region-0 .light { background: #f0e0c0; } .region-0 .dark { background: #b58863; }
-.region-1 .light { background: #d6e4d0; } .region-1 .dark { background: #6f9a6a; }
-.region-2 .light { background: #d3dcec; } .region-2 .dark { background: #6a82ad; }
-.square.selected { outline: 3px solid #f2c200; outline-offset: -3px; }
-.square.in-check { box-shadow: inset 0 0 0 3px #d00; }
-.square:focus-visible { outline: 3px solid #1a73e8; outline-offset: -3px; }
-.piece { line-height: 1; user-select: none; pointer-events: none; }
-.piece.player-0 { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000; }
-.piece.player-1 { color: #111; text-shadow: 0 0 1px #fff; }
-.piece.player-2 { color: #d0382b; text-shadow: 0 0 1px #000, 0 0 1px #000; }
+.board { margin: 0 auto; }
+.board svg { display: block; }
+/* Same colours as Chessboard.java: beige surround, green/cream cells. */
+.surround { fill: #e8dab7; }
+.rim { fill: none; stroke: #184936; stroke-width: 0.007; }
+.region-base { fill: #184936; }
+.cell { cursor: pointer; }
+.cell.light { fill: #f9eed2; }
+.cell.dark { fill: #184936; }
+.cell:focus { outline: none; }
+.cell:focus-visible { stroke: #1a73e8; stroke-width: 0.02; }
+.overlay { pointer-events: none; }
+.overlay.selected { fill: rgba(99, 174, 231, 0.63); }
+.overlay.in-check { fill: rgba(224, 110, 97, 0.73); }
+.region-name { fill: #184936; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
+.piece { pointer-events: none; }
+.piece circle { stroke: rgba(0, 0, 0, 0.25); stroke-width: 0.008; }
+.piece.player-0 circle { fill: #588dc5; }
+.piece.player-1 circle { fill: #d1897a; }
+.piece.player-2 circle { fill: #62a77f; }
 .legend { text-align: center; margin-top: 12px; color: #444; }
 .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #000; margin: 0 4px 0 12px; vertical-align: middle; }
-.swatch.player-0 { background: #fff; } .swatch.player-1 { background: #111; } .swatch.player-2 { background: #d0382b; }
+.swatch.player-0 { background: #588dc5; } .swatch.player-1 { background: #d1897a; } .swatch.player-2 { background: #62a77f; }

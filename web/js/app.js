@@ -5,7 +5,7 @@
 (function (root) {
     'use strict';
 
-    var SQUARE_SIZE = 52;
+    var BOARD_SIZE = 680;
 
     function playerLabel(player) {
         return player === null || player === undefined ? '?' : 'Player ' + (player + 1) + ' (' + root.GalahadApi.PLAYER_NAMES[player] + ')';
@@ -40,7 +40,7 @@
         function draw() {
             statusElement.textContent = state ? describeStatus(state) : 'No game yet.';
             if (state) {
-                root.GalahadBoard.render(boardElement, state, selected, onCellClick, SQUARE_SIZE);
+                root.GalahadBoard.render(boardElement, state, selected, onCellClick, BOARD_SIZE);
             }
         }
 
@@ -138,3 +138,4 @@
         root.document.addEventListener('DOMContentLoaded', boot);
     }
 })(typeof self !== 'undefined' ? self : this);
+
