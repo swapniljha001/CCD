@@ -156,8 +156,7 @@ public class ThemeChooseWindow extends JDialog implements ActionListener, ListSe
                 prp.setProperty("THEME", name);
                 try
                 {
-                    //FileOutputStream fOutStr = new FileOutputStream(ThemeChooseWindow.class.getResource("config.txt").getFile());
-                    FileOutputStream fOutStr = new FileOutputStream("config.txt");
+                    FileOutputStream fOutStr = new FileOutputStream(GUI.getConfigFilePath());
                     prp.store(fOutStr, null);
                     fOutStr.flush();
                     fOutStr.close();
