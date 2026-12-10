@@ -1,6 +1,7 @@
 /*
  * Wires the page together: starts a game, shows the board, sends moves,
  * shows whose turn it is, the result, and the reason for a rejected move.
+ * Also saves the game to a file and loads it back (story #18).
  */
 (function (root) {
     'use strict';
@@ -27,6 +28,9 @@
         var statusElement = doc.getElementById('status');
         var messageElement = doc.getElementById('message');
         var newGameButton = doc.getElementById('new-game');
+        var saveGameButton = doc.getElementById('save-game');
+        var loadGameButton = doc.getElementById('load-game');
+        var loadFileInput = doc.getElementById('load-file');
         var gameId = null;
         var state = null;
         var selected = null;
@@ -118,10 +122,97 @@
             });
         }
 
+        // Writes the moves so far and the position they lead to into a JSON file
+        // the player can keep, so the same game can be picked up later.
+        function saveGame() {
+            if (!state) {
+                say('There is no game to save yet.', true);
+                return;
+            }
+            var file;
+            try {
+                file = root.GalahadSave.build(state, moves, starter);
+            } catch (error) {
+                say(error.message, true);
+                return;
+            }
+            var name = root.GalahadSave.fileName(file);
+            var blob = new root.Blob([root.GalahadSave.toText(file)], { type: 'application/json' });
+            var url = root.URL.createObjectURL(blob);
+            var link = doc.createElement('a');
+            link.href = url;
+            link.download = name;
+            doc.body.appendChild(link);
+            link.click();
+            doc.body.removeChild(link);
+            root.setTimeout(function () { root.URL.revokeObjectURL(url); }, 1000);
+            say('Saved ' + moves.length + (moves.length === 1 ? ' move' : ' moves') + ' to ' + name + '.');
+        }
+
+        // Reads the file the player picked, replays its moves through the service
+        // and only then puts the new game on the board, so a file that does not
+        // work leaves the game that is already there untouched.
+        function onFileChosen() {
+            var file = loadFileInput && loadFileInput.files ? loadFileInput.files[0] : null;
+            if (!file) {
+                return;
+            }
+            busy = true;
+            say('Reading ' + file.name + '...');
+            var reader = new root.FileReader();
+            reader.onerror = function () {
+                busy = false;
+                say('Could not read ' + file.name + '.', true);
+            };
+            reader.onload = function () {
+                var loaded;
+                try {
+                    loaded = root.GalahadSave.parse(String(reader.result));
+                } catch (error) {
+                    busy = false;
+                    say('Could not load that game: ' + error.message, true);
+                    return;
+                }
+                say('Replaying ' + loaded.moveCount + (loaded.moveCount === 1 ? ' move' : ' moves') + ' from ' + file.name + '...');
+                root.GalahadSave.replay(client, loaded).then(function (game) {
+                    gameId = game.id;
+                    state = game.state;
+                    starter = loaded.starter;
+                    moves = game.moves.slice();
+                    selected = null;
+                    say('Loaded ' + file.name + ': ' + moves.length + (moves.length === 1 ? ' move' : ' moves') + ' replayed.');
+                }, function (error) {
+                    say('Could not load that game: ' + error.message, true);
+                }).then(function () {
+                    busy = false;
+                    draw();
+                });
+            };
+            reader.readAsText(file);
+        }
+
+        function loadGame() {
+            if (!loadFileInput) {
+                say('This page has no file picker.', true);
+                return;
+            }
+            loadFileInput.value = '';
+            loadFileInput.click();
+        }
+
         newGameButton.addEventListener('click', newGame);
+        if (saveGameButton) {
+            saveGameButton.addEventListener('click', saveGame);
+        }
+        if (loadGameButton) {
+            loadGameButton.addEventListener('click', loadGame);
+        }
+        if (loadFileInput) {
+            loadFileInput.addEventListener('change', onFileChosen);
+        }
         draw();
         newGame();
-        return { newGame: newGame };
+        return { newGame: newGame, saveGame: saveGame, loadGame: loadGame };
     }
 
     function boot() {
