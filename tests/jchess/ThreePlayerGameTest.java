@@ -182,15 +182,71 @@ public class ThreePlayerGameTest
     }
 
     @Test
-    public void regionalMateCanBeClassifiedWithoutAutomaticallyEliminatingThePlayer()
+    public void regionalMateIsEliminatedWhenThePlayerTurnArrives()
     {
         Game game = start(trappedWhiteKing().place(ROOK, 0, 0, 3, BOTTOM)
                 .place(PAWN, 2, 0, 1, THIRD), 2);
 
         assertTrue(game.playMove(cell(game, 2, 0, 1), cell(game, 2, 0, 2)));
-        assertSame(game.settings.getPlayerWhite(), game.getActivePlayer());
-        assertEquals(1, game.chessboard.getKingStatus(Player.colors.white));
-        assertTrue(game.chessboard.hasKing(game.getActivePlayer()));
+        assertFalse(game.chessboard.hasKing(game.settings.getPlayerWhite()));
+        assertSame(game.settings.getPlayerBlack(), game.getActivePlayer());
+    }
+
+    @Test
+    public void checkmatedPlayerIsEliminatedWhenTheirTurnArrives()
+    {
+        Game game = start(checkmatedWhiteWithNeutralMove(), 2);
+        Player white = game.settings.getPlayerWhite();
+        Piece retainedPawn = cell(game, 2, 7, 1).piece;
+
+        assertTrue(game.chessboard.isKingInCheck(white.color));
+        assertFalse(game.chessboard.hasLegalMove(white));
+        assertTrue(game.playMove(cell(game, 2, 0, 1), cell(game, 2, 0, 2)));
+
+        assertFalse(game.chessboard.hasKing(white));
+        assertSame(retainedPawn, cell(game, 2, 7, 1).piece);
+        assertTrue(retainedPawn.allMoves().isEmpty());
+        assertSame(game.settings.getPlayerBlack(), game.getActivePlayer());
+        assertNull(game.getWinner());
+    }
+
+    @Test
+    public void checkmateWithTwoPlayersLeftAwardsTheLastSurvivingKing()
+    {
+        Game game = start(checkmatedWhiteWithNeutralMove(), 2);
+        Player black = game.settings.getPlayerBlack();
+        game.chessboard.removeKing(black);
+
+        assertTrue(game.playMove(cell(game, 2, 0, 1), cell(game, 2, 0, 2)));
+
+        assertFalse(game.chessboard.hasKing(game.settings.getPlayerWhite()));
+        assertSame(game.settings.getPlayerNeutral(), game.getWinner());
+        assertTrue(game.blockedChessboard);
+    }
+
+    @Test
+    public void allImmobileOpponentsAreEliminatedBeforeChoosingTheWinner()
+    {
+        BoardSetup setup = BoardSetup.empty(BoardTopology.THREE_PLAYER)
+                .place(KING, 0, 0, 0, TOP).place(KING, 1, 0, 0, BOTTOM)
+                .place(KING, 1, 2, 2, THIRD).place(QUEEN, 0, 1, 2, THIRD)
+                .place(ROOK, 0, 0, 3, THIRD).place(QUEEN, 1, 1, 2, THIRD)
+                .place(PAWN, 2, 0, 1, THIRD);
+        Game game = start(setup, 2);
+        Player white = game.settings.getPlayerWhite();
+        Player black = game.settings.getPlayerBlack();
+
+        assertTrue(game.chessboard.isKingInCheck(white.color));
+        assertFalse("White king escapes: " + coordinates(cell(game, 0, 0, 0).piece.allMoves()),
+                game.chessboard.hasLegalMove(white));
+        assertFalse(game.chessboard.isKingInCheck(black.color));
+        assertFalse(game.chessboard.hasLegalMove(black));
+
+        assertTrue(game.playMove(cell(game, 2, 0, 1), cell(game, 2, 0, 2)));
+
+        assertFalse(game.chessboard.hasKing(white));
+        assertFalse(game.chessboard.hasKing(black));
+        assertSame(game.settings.getPlayerNeutral(), game.getWinner());
     }
 
     @Test
@@ -222,6 +278,14 @@ public class ThreePlayerGameTest
                 .place(KING, 0, 2, 2, BOTTOM).place(QUEEN, 0, 1, 2, BOTTOM).place(KING, 2, 4, 0, THIRD);
     }
 
+    private static BoardSetup checkmatedWhiteWithNeutralMove()
+    {
+        return BoardSetup.empty(BoardTopology.THREE_PLAYER).place(KING, 0, 0, 0, TOP)
+                .place(KING, 1, 4, 0, BOTTOM).place(KING, 2, 4, 0, THIRD)
+                .place(QUEEN, 0, 1, 2, THIRD).place(ROOK, 0, 0, 3, THIRD)
+                .place(PAWN, 2, 0, 1, THIRD).place(PAWN, 2, 7, 1, TOP);
+    }
+
     private static Game start(BoardSetup setup, int starter)
     {
         Game game = new Game(BoardTopology.THREE_PLAYER, new FixedRandom(starter));
@@ -233,6 +297,16 @@ public class ThreePlayerGameTest
     private static Square cell(Game game, int region, int file, int rank)
     {
         return game.chessboard.getSquareAt(region, file, rank);
+    }
+
+    private static String coordinates(Iterable<Square> squares)
+    {
+        String result = "";
+        for (Square square : squares)
+        {
+            result += square.getRegion() + ":" + square.pozX + ":" + square.pozY + " ";
+        }
+        return result;
     }
 
     private static class FixedRandom extends Random

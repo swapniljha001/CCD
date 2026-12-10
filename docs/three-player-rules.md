@@ -33,6 +33,14 @@ Later stories must cite this page instead of repeating these rules.
 - **Stalemate:** if a player is not in check and has no legal move, that player is eliminated and their pieces are removed.
     - Optionally we can introduce a mechanic of skipping turns.
     - Swapnil votes yes, (1 out of 4 votes in favour as of 1st December.)
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+The turn-skipping proposal is finalized: eliminated players cannot take another
+turn, and play skips to the next surviving player. Their kings are removed
+immediately, their other pieces remain as blockers, and all opponents made
+immobile by the same move are resolved before selecting the winner.
+
 - **Win:** the last surviving king wins. The game ends when only one player remains.
 - **Draw:** agreed mutual draw or a board/move rule that later defines a dead position.
 - **Open:** the exact handling of dead positions, repetition, and move-count draws.
@@ -40,6 +48,11 @@ Later stories must cite this page instead of repeating these rules.
 ### Milestone 2 mechanic
 
 For now, eliminated pieces are removed. A later milestone may give removed pieces a random chance to join the opponent's army. This mechanic must not change S1 rules or be assumed by board or movement stories.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+
+Eliminated players' non-king pieces remain on the board as blockers.
 
 ## D4 - Resignation and Session End
 
@@ -49,6 +62,32 @@ For now, eliminated pieces are removed. A later milestone may give removed piece
 - A game may end only by mate, stalemate elimination, resignation, mutual agreed draw, or a later-defined draw rule.
 - Undo, pause, rematch, and save/restore behavior are open implementation questions and must not alter board ownership or turn order.
 
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+Resignation is limited to the active player, including when that player is in
+check. It removes their king, and the last surviving king wins.
+
+## D5 - Three-Player Promotion
+
+- A pawn promotes on the back rank of an opponent's region through the existing `PromotionChooser`.
+- Three-player promotion is deferred to Milestone 2 until the promotion choice can be represented in regional move history and save/load.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+Promotion remains unimplemented until regional move history and save/load can
+preserve the chosen piece.
+
+## D6 - Three-Player En Passant
+
+- En passant is available only to the next player, on that player's immediately following move, and only when both pawns are in the same region.
+- The move history records the captured pawn and square so undo, redo, and save/load restore the capture correctly.
+
+#### Later update — 2026-12-07 (`17_SJ_S7_special_rules`)
+
+The immediate next move is the only en-passant opportunity; if it is not used,
+the opportunity expires. History preserves the capture for undo, redo, and
+save/load.
+
 ## Decision Record
 
 | ID | Decision | Owner |
@@ -57,6 +96,8 @@ For now, eliminated pieces are removed. A later milestone may give removed piece
 | D2 | Random starting player; clockwise turns | Swapnil |
 | D3 | Check, elimination on mate/stalemate, last survivor wins | Swapnil |
 | D4 | Resignation causes immediate elimination | Swapnil |
+| D5 | Three-player promotion on an opponent region's back rank; implementation deferred to Milestone 2 | Swapnil |
+| D6 | Three-player en passant is limited to the immediately following move in the same region | Swapnil |
 
 ## Acceptance and Read Confirmation
 
@@ -66,7 +107,7 @@ For now, eliminated pieces are removed. A later milestone may give removed piece
 
 **Team read confirmation**
 
-- [ ] Pranav
+- [x] Pranav
 - [x] Swapnil
-- [ ] Vedanti
-- [ ] Manjit
+- [x] Vedanti
+- [x] Manjit

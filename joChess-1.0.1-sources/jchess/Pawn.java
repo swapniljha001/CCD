@@ -143,7 +143,8 @@ public class Pawn extends Piece
         return moves;
     }
 
-    private int forwardDirection()
+    // Removed private so Chessboard can reuse this regional direction for en passant.
+    int forwardDirection()
     {
         // After crossing from its home region a pawn faces the opposing outer edge.
         return chessboard.usesRegionalMovement() && square.getRegion() != player.homeRegion
