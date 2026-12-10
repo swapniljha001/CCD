@@ -13,10 +13,15 @@ public class GameService
     /** One board cell as plain data. Piece and owner are null for an empty cell. */
     public static class Cell
     {
+        /** Board region, counted from 0. */
         public final int region;
+        /** File (column) inside the region, counted from 0. */
         public final int file;
+        /** Rank (row) inside the region, counted from 0. */
         public final int rank;
+        /** Piece name, or null for an empty cell. */
         public final String piece;
+        /** Colour name of the piece's player, or null for an empty cell. */
         public final String owner;
 
         Cell(int region, int file, int rank, String piece, String owner)
@@ -32,9 +37,13 @@ public class GameService
     /** The whole game state at one moment. Winner is null while the game is running. */
     public static class State
     {
+        /** Colour name of the player whose turn it is. */
         public final String turn;
+        /** Either "playing" or "finished". */
         public final String status;
+        /** Colour name of the winner, or null while the game is running. */
         public final String winner;
+        /** All cells of the board. */
         public final List<Cell> cells;
 
         State(String turn, String status, String winner, List<Cell> cells)
@@ -48,6 +57,7 @@ public class GameService
 
     private final Game game;
 
+    /** Starts a new game with a random player moving first. */
     public GameService()
     {
         this(new Random());
@@ -61,6 +71,12 @@ public class GameService
 
     /**
      * Plays one move for the player whose turn it is.
+     * @param fromRegion region of the start square
+     * @param fromFile file of the start square
+     * @param fromRank rank of the start square
+     * @param toRegion region of the target square
+     * @param toFile file of the target square
+     * @param toRank rank of the target square
      * @throws IllegalArgumentException with a reason when the move is not allowed
      */
     public synchronized void move(int fromRegion, int fromFile, int fromRank, int toRegion, int toFile, int toRank)
@@ -89,7 +105,10 @@ public class GameService
         }
     }
 
-    /** Returns a copy of the current state: whose turn, running or finished, and all 96 cells. */
+    /**
+     * Returns a copy of the current state: whose turn, running or finished, and all 96 cells.
+     * @return the current state
+     */
     public synchronized State state()
     {
         List<Cell> cells = new ArrayList<Cell>();

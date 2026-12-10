@@ -13,6 +13,9 @@ build-standalone:
     - test -s target/MyOpenChess-standalone.jar
   artifacts:
     name: "jchess-$CI_COMMIT_SHORT_SHA"
+    when: always
     paths:
       - target/MyOpenChess-standalone.jar
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
     expire_in: 1 week

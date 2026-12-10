@@ -30,6 +30,7 @@ public class GameApi
     private HttpServer server;
     private String bindHost;
 
+    /** Creates the web layer. Each new game it starts is a real GameService. */
     public GameApi()
     {
         this(GameService::new);
@@ -41,7 +42,11 @@ public class GameApi
         this.newGame = newGame;
     }
 
-    /** Starts listening. Use port 0 to let the system pick a free port. */
+    /**
+     * Starts listening. Use port 0 to let the system pick a free port.
+     * @param port the port to listen on
+     * @throws IOException when the port cannot be opened
+     */
     public void start(int port) throws IOException
     {
         bindHost = System.getenv().getOrDefault("JCHESS_HOST", "127.0.0.1");
@@ -50,6 +55,10 @@ public class GameApi
         server.start();
     }
 
+    /**
+     * Returns the port the server listens on. Call it after start.
+     * @return the port number
+     */
     public int port()
     {
         return server.getAddress().getPort();
@@ -61,6 +70,7 @@ public class GameApi
         return bindHost;
     }
 
+    /** Stops the server at once. */
     public void stop()
     {
         server.stop(0);
