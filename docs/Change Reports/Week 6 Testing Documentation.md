@@ -25,12 +25,12 @@ The theme-name debug print in [`GUI.java`](../../joChess-1.0.1-sources/jchess/GU
 
 ## 5. Test inventory documentation
 
-[`Tests.md`](../../Tests.md) documents the test suites by type and numbers 51 JUnit test cases and 10 standalone checks, including tests associated with the separate S7 changes. The change also clarifies in [`BoardSetupTest.java`](../../tests/jchess/BoardSetupTest.java) that column `8` is rejected because valid zero-indexed columns are `0` through `7`; that check does not independently assert board dimensions.
+[`Tests.md`](../Tests.md) documents the test suites by type and lists the JUnit test cases individually, together with 10 standalone checks. The change also clarifies in [`BoardSetupTest.java`](../../tests/jchess/BoardSetupTest.java) that column `8` is rejected because valid zero-indexed columns are `0` through `7`; that check does not independently assert board dimensions.
 
 ## 6. Verification
 
-- On `29_SJ_Testing_and_Documentation`, `mvn --batch-mode --no-transfer-progress test` — **39 tests passed**, with 0 failures, 0 errors, and 0 skipped. The separate S7 test changes are not included on this branch yet.
-- `java -cp "target\test-classes;target\classes" jchess.BoardSetupTest` — **all 10 standalone checks passed**.
+- With this branch merged into DEV on 10 December 2026, `mvn --batch-mode --no-transfer-progress test` — **64 tests**, 0 failures, 0 errors, 1 skipped (`PawnPromotionWindowTest` needs a display). DEV alone runs 62 tests; the two network handshake tests added in this branch make 64.
+- `java -cp "target\test-classes;target\classes" jchess.BoardSetupTest` on Windows, or `java -cp "target/test-classes:target/classes" jchess.BoardSetupTest` on Linux and macOS — **all 10 standalone checks passed**.
 - `mvn --batch-mode --no-transfer-progress -Dtest=BoardTopologyTest test` — **4 tests passed**; the repeated theme-name output was no longer present.
 
 There is not yet a dedicated automated test for reading and saving the theme configuration at the JAR-relative path.
@@ -41,5 +41,5 @@ There is not yet a dedicated automated test for reading and saving the theme con
 - [`ThemeChooseWindow.java`](../../joChess-1.0.1-sources/jchess/ThemeChooseWindow.java) — saves theme settings through the shared path.
 - `config.txt` — removed from the repository root.
 - [`ClientNetworkHandshakeTest.java`](../../tests/jchess/ClientNetworkHandshakeTest.java) — local network join handshake tests.
-- [`Tests.md`](../../Tests.md) — numbered test inventory and descriptions.
+- [`Tests.md`](../Tests.md) — numbered test inventory and descriptions.
 - [`BoardSetupTest.java`](../../tests/jchess/BoardSetupTest.java) — clarifies the column-boundary check.
