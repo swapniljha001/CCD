@@ -5,7 +5,6 @@ WORKDIR /src
 COPY pom.xml .
 COPY joChess-1.0.1-sources ./joChess-1.0.1-sources
 COPY tests ./tests
-COPY config.txt .
 RUN mvn --batch-mode clean package -DskipTests
 
 # Stage 2 "run": small JRE-only image that starts the headless server.
