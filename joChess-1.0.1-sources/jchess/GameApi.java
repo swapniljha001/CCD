@@ -28,6 +28,7 @@ public class GameApi
     private final AtomicInteger nextId = new AtomicInteger(1);
     private final Supplier<GameService> newGame;
     private HttpServer server;
+    private String bindHost;
 
     /** Creates the web layer. Each new game it starts is a real GameService. */
     public GameApi()
@@ -48,7 +49,8 @@ public class GameApi
      */
     public void start(int port) throws IOException
     {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        bindHost = System.getenv().getOrDefault("JCHESS_HOST", "127.0.0.1");
+        server = HttpServer.create(new InetSocketAddress(bindHost, port), 0);
         server.createContext("/", this::handle);
         server.start();
     }
@@ -60,6 +62,12 @@ public class GameApi
     public int port()
     {
         return server.getAddress().getPort();
+    }
+
+    /** Returns the address the server listens on, for example 127.0.0.1. */
+    public String host()
+    {
+        return bindHost;
     }
 
     /** Stops the server at once. */
@@ -192,3 +200,4 @@ public class GameApi
         }
     }
 }
+
