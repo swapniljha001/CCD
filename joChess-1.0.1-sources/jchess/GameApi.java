@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,7 +18,8 @@ import java.util.regex.Pattern;
 
 /**
  * Plain HTTP front for GameService, using only the JDK web server.
- * POST /games creates a game, POST /games/{id}/moves plays a move, GET /games/{id} reads the state.
+ * POST /games creates a game, POST /games/{id}/moves plays a move, GET /games/{id} reads the state
+ * and GET /games/{id}/moves lists the moves the player to move may play.
  */
 public class GameApi
 {
@@ -114,6 +116,10 @@ public class GameApi
         {
             send(exchange, 200, toJson(game.state()));
         }
+        else if (m.group(2) != null && method.equals("GET"))
+        {
+            send(exchange, 200, toMovesJson(game.legalMoves()));
+        }
         else if (m.group(2) != null && method.equals("POST"))
         {
             playMove(exchange, game);
@@ -168,6 +174,28 @@ public class GameApi
                     .append(",\"rank\":").append(c.rank)
                     .append(",\"piece\":").append(c.piece == null ? "null" : "\"" + c.piece + "\"")
                     .append(",\"owner\":").append(c.owner == null ? "null" : "\"" + c.owner + "\"").append('}');
+        }
+        return sb.append("]}").toString();
+    }
+
+    static String toMovesJson(List<GameService.LegalMove> moves)
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"moves\":[");
+        boolean first = true;
+        for (GameService.LegalMove m : moves)
+        {
+            if (!first)
+            {
+                sb.append(',');
+            }
+            first = false;
+            sb.append("{\"from\":{\"region\":").append(m.fromRegion)
+                    .append(",\"file\":").append(m.fromFile)
+                    .append(",\"rank\":").append(m.fromRank)
+                    .append("},\"to\":{\"region\":").append(m.toRegion)
+                    .append(",\"file\":").append(m.toFile)
+                    .append(",\"rank\":").append(m.toRank).append("}}");
         }
         return sb.append("]}").toString();
     }
