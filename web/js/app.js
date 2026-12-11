@@ -1,7 +1,9 @@
 /*
  * Wires the page together: starts a game, shows the board, sends moves,
  * shows whose turn it is, the result, and the reason for a rejected move.
- * Also saves the game to a file and loads it back (story #18).
+ * Also saves the game to a file and loads it back (story #18), and marks the
+ * squares the selected piece may move to, as the service lists them (story #32),
+ * and lists the moves played under the board (story #19).
  */
 (function (root) {
     'use strict';
@@ -10,6 +12,25 @@
 
     function playerLabel(player) {
         return player === null || player === undefined ? '?' : 'Player ' + (player + 1) + ' (' + root.GalahadApi.PLAYER_NAMES[player] + ')';
+    }
+
+    // The squares the selected piece may go to, taken from the move list the
+    // service returned for the player to move. No rule lives in this file: a square
+    // is marked because the service listed it, and for no other reason.
+    function marksFor(legal, cell) {
+        var targets = [];
+        if (!cell || !Array.isArray(legal)) {
+            return targets;
+        }
+        legal.forEach(function (move) {
+            if (!move || !move.from || !move.to) {
+                return;
+            }
+            if (move.from.region === cell.region && move.from.file === cell.file && move.from.rank === cell.rank) {
+                targets.push({ region: move.to.region, file: move.to.file, rank: move.to.rank });
+            }
+        });
+        return targets;
     }
 
     function describeStatus(state) {
@@ -38,6 +59,12 @@
         var busy = false;
         var starter = null;
         var moves = [];
+        // The squares the selected piece may move to, and whether the service
+        // actually answered for the current selection. Without an answer the page
+        // behaves as it did before: any square can be tried and the service decides.
+        var marks = [];
+        var marksKnown = false;
+        var marksAsked = 0;
 
         function say(text, isError) {
             messageElement.textContent = text || '';
@@ -47,12 +74,58 @@
         function draw() {
             statusElement.textContent = state ? describeStatus(state) : 'No game yet.';
             if (state) {
-                root.GalahadBoard.render(boardElement, state, selected, onCellClick, BOARD_SIZE);
+                root.GalahadBoard.render(boardElement, state, selected, onCellClick, BOARD_SIZE, marks);
             }
         }
 
         function pieceAt(cell) {
             return state.cells[cell.region + ',' + cell.file + ',' + cell.rank];
+        }
+
+        function isMarked(cell) {
+            return marks.some(function (mark) { return root.GalahadBoard.sameCell(mark, cell); });
+        }
+
+        function forgetMarks() {
+            marks = [];
+            marksKnown = false;
+            marksAsked++;
+        }
+
+        // Asks for the legal moves of the selected piece and marks them. An answer
+        // that arrives after the selection changed is thrown away, and a call that
+        // fails leaves the board exactly as it was, with no message for the player.
+        function askMarks() {
+            var wanted = selected;
+            var ticket = ++marksAsked;
+            marks = [];
+            marksKnown = false;
+            if (!wanted || !gameId || !client.legalMoves) {
+                return;
+            }
+            client.legalMoves(gameId).then(function (legal) {
+                if (ticket !== marksAsked) {
+                    return;
+                }
+                marks = marksFor(legal, wanted);
+                marksKnown = true;
+                draw();
+            }, function () {
+                if (ticket !== marksAsked) {
+                    return;
+                }
+                forgetMarks();
+                draw();
+            });
+        }
+
+        function select(cell) {
+            selected = cell;
+            if (cell) {
+                askMarks();
+            } else {
+                forgetMarks();
+            }
         }
 
         function onCellClick(cell) {
@@ -66,20 +139,29 @@
                 } else if (piece.player !== state.turn) {
                     say('It is ' + playerLabel(state.turn) + '\'s turn. Pick one of their pieces.', true);
                 } else {
-                    selected = cell;
+                    select(cell);
                     say('');
                 }
                 draw();
                 return;
             }
             if (root.GalahadBoard.sameCell(selected, cell)) {
-                selected = null;
+                select(null);
                 say('');
                 draw();
                 return;
             }
             if (piece && piece.player === state.turn) {
-                selected = cell;
+                select(cell);
+                say('');
+                draw();
+                return;
+            }
+            // With a move list in hand only a marked square plays. Any other square
+            // just drops the selection, so a wrong guess never comes back as a
+            // rejected move.
+            if (marksKnown && !isMarked(cell)) {
+                select(null);
                 say('');
                 draw();
                 return;
@@ -91,11 +173,11 @@
                 return client.getState(gameId);
             }).then(function (fresh) {
                 state = fresh;
-                selected = null;
+                select(null);
                 moves.push({ from: from, to: to });
                 say('Move played.');
             }, function (error) {
-                selected = null;
+                select(null);
                 say('Move rejected: ' + error.message, true);
             }).then(function () {
                 busy = false;
@@ -112,7 +194,7 @@
                 return client.getState(id);
             }).then(function (fresh) {
                 state = fresh;
-                selected = null;
+                select(null);
                 starter = fresh.turn;
                 moves = [];
                 say('New game started. Players move clockwise.');
@@ -182,7 +264,7 @@
                     state = game.state;
                     starter = loaded.starter;
                     moves = game.moves.slice();
-                    selected = null;
+                    select(null);
                     say('Loaded ' + file.name + ': ' + moves.length + (moves.length === 1 ? ' move' : ' moves') + ' replayed.');
                 }, function (error) {
                     say('Could not load that game: ' + error.message, true);
@@ -236,7 +318,7 @@
         start(root.document, root.location, client);
     }
 
-    var app = { describeStatus: describeStatus, playerLabel: playerLabel, start: start, boot: boot };
+    var app = { describeStatus: describeStatus, playerLabel: playerLabel, marksFor: marksFor, start: start, boot: boot };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = app;
     } else {
