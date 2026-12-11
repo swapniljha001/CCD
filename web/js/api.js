@@ -3,6 +3,8 @@
  *
  *   POST /games            -> 201 { id }
  *   GET  /games/{id}       -> { turn, status, winner, cells: [96 cells] }
+ *   GET  /games/{id}/moves -> { moves: [ { from: {region,file,rank}, to: {region,file,rank} } ] }
+ *                             every legal move of the player to move, empty when the game is over
  *   POST /games/{id}/moves -> body { fromRegion, fromFile, fromRank, toRegion, toFile, toRank }
  *                             200 = new state, 400 = { error: "reason" }
  *
@@ -50,6 +52,35 @@
 
     function cellKey(region, file, rank) {
         return region + ',' + file + ',' + rank;
+    }
+
+    // One square of a move, as numbers, so the page never has to care whether the
+    // service sent numbers or strings.
+    function square(value) {
+        return { region: Number(value.region), file: Number(value.file), rank: Number(value.rank) };
+    }
+
+    // The answer of GET /games/{id}/moves. Anything that is not a list of moves
+    // reads as no moves at all: a page that gets no list keeps playing as before.
+    function normalizeMoves(raw) {
+        var list = raw && raw.moves;
+        if (!Array.isArray(list)) {
+            return [];
+        }
+        var moves = [];
+        list.forEach(function (move) {
+            if (!move || !move.from || !move.to) {
+                return;
+            }
+            var from = square(move.from);
+            var to = square(move.to);
+            if (isNaN(from.region) || isNaN(from.file) || isNaN(from.rank) ||
+                isNaN(to.region) || isNaN(to.file) || isNaN(to.rank)) {
+                return;
+            }
+            moves.push({ from: from, to: to });
+        });
+        return moves;
     }
 
     function normalizeState(raw) {
@@ -133,6 +164,9 @@
                     toRegion: to.region, toFile: to.file, toRank: to.rank
                 };
                 return call('POST', '/games/' + encodeURIComponent(id) + '/moves', body);
+            },
+            legalMoves: function (id) {
+                return call('GET', '/games/' + encodeURIComponent(id) + '/moves').then(normalizeMoves);
             }
         };
     }
@@ -143,6 +177,7 @@
         ApiError: ApiError,
         cellKey: cellKey,
         normalizeState: normalizeState,
+        normalizeMoves: normalizeMoves,
         createClient: createClient
     };
     if (typeof module !== 'undefined' && module.exports) {

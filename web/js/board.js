@@ -3,7 +3,8 @@
  * round geometry as the desktop window: RegionalBoardGeometry.java computes
  * the cells there, and this file uses the same constants and formulas so the
  * page shows the same board. Three regions of 8 files x 4 ranks meet at the
- * centre of a circle. Knows nothing about the network.
+ * centre of a circle. Knows nothing about the network and nothing about the
+ * rules: the squares it marks as legal are handed to it (story #32).
  */
 (function (root) {
     'use strict';
@@ -187,8 +188,9 @@
         return node;
     }
 
-    function render(container, state, selected, onCellClick, size) {
+    function render(container, state, selected, onCellClick, size, marks) {
         var doc = container.ownerDocument;
+        var marked = marks || [];
         var geo = boardGeometry();
         var checked = (state.check || []).map(function (player) { return kingCell(state, player); });
         container.innerHTML = '';
@@ -220,6 +222,12 @@
                 }
             });
             svg.appendChild(square);
+            if (marked.some(function (mark) { return sameCell(mark, cell); })) {
+                svg.appendChild(el(doc, 'polygon', { 'class': 'overlay legal', points: points(cell.corners) }));
+                svg.appendChild(el(doc, 'circle', {
+                    'class': 'mark-dot', cx: cell.center.x, cy: cell.center.y, r: (cell.clearance * 0.3).toFixed(4)
+                }));
+            }
             if (sameCell(cell, selected)) {
                 svg.appendChild(el(doc, 'polygon', { 'class': 'overlay selected', points: points(cell.corners) }));
             }

@@ -22,6 +22,10 @@ h1 { margin: 0 0 4px; font-size: 1.6rem; }
 .overlay { pointer-events: none; }
 .overlay.selected { fill: rgba(99, 174, 231, 0.63); }
 .overlay.in-check { fill: rgba(224, 110, 97, 0.73); }
+/* The squares the selected piece may move to (story #32): the selection colour,
+   lighter so a piece on the square stays clear, and a dot in the middle of it. */
+.overlay.legal { fill: rgba(99, 174, 231, 0.42); }
+.mark-dot { fill: rgba(99, 174, 231, 0.95); stroke: #184936; stroke-width: 0.01; pointer-events: none; }
 .region-name { fill: #184936; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
 /* File letters and rank numbers of each region, on the beige surround. */
 .coord { fill: #4a4a4a; text-anchor: middle; dominant-baseline: central; }
