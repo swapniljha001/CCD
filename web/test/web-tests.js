@@ -3,6 +3,7 @@
 const assert = require('assert');
 const api = require('../js/api.js');
 const board = require('../js/board.js');
+const app = require('../js/app.js');
 const mock = require('../js/mock-api.js');
 
 let passed = 0;
@@ -234,6 +235,18 @@ function rawState(extra) {
         const broken = () => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"moves":[{"from":{"region":0,"file":1,"rank":1}}]}') });
         assert.deepStrictEqual(await api.createClient('http://x/', missing).legalMoves('1'), []);
         assert.deepStrictEqual(await api.createClient('http://x/', broken).legalMoves('1'), []);
+    });
+    await test('app: marksFor keeps only the moves that start on the selected square', () => {
+        const legal = [
+            { from: { region: 0, file: 1, rank: 1 }, to: { region: 0, file: 1, rank: 2 } },
+            { from: { region: 0, file: 1, rank: 1 }, to: { region: 0, file: 1, rank: 3 } },
+            { from: { region: 2, file: 0, rank: 0 }, to: { region: 2, file: 0, rank: 1 } }
+        ];
+        assert.deepStrictEqual(app.marksFor(legal, { region: 0, file: 1, rank: 1 }),
+            [{ region: 0, file: 1, rank: 2 }, { region: 0, file: 1, rank: 3 }]);
+        assert.deepStrictEqual(app.marksFor(legal, { region: 1, file: 0, rank: 0 }), []);
+        assert.deepStrictEqual(app.marksFor(null, { region: 0, file: 1, rank: 1 }), []);
+        assert.deepStrictEqual(app.marksFor([{ from: null, to: null }], { region: 0, file: 1, rank: 1 }), []);
     });
     console.log(passed + ' passed');
 })();
