@@ -85,7 +85,9 @@ function rawState(extra) {
         close(g.outlines[0][1], 0.59, 0.74);
         close(g.outlines[0][2], Math.sqrt(3) / 2 * 0.54, 0.27);
         close(g.outlines[0][3], 0, 0);
-        close(g.labels[0], 0, 0.865);
+        // The name sits at 0.9, not the desktop's 0.865, so the coordinate labels fit between
+        // the cells and the name without touching it. The cells themselves are unchanged.
+        close(g.labels[0], 0, 0.9);
         close(g.outlines[1][0], -0.5 * -0.59 - Math.sqrt(3) / 2 * 0.74, Math.sqrt(3) / 2 * -0.59 - 0.5 * 0.74);
     });
     await test('geometry: coordinate labels for every region sit outside the cells', () => {

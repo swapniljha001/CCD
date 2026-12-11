@@ -30,6 +30,12 @@
     // hug the board so they stay clear of the player name that sits outside them.
     var FILE_GAP = 0.024;
     var RANK_GAP = 0.06;
+    // The player name sits outside the coordinate labels, far enough that the two
+    // never touch: the letters stop at BACK_EDGE + FILE_GAP + half a letter.
+    var NAME_RADIUS = 0.9;
+    // The name follows the arc of the board: straight at the bottom region and
+    // tilted on the other two, so it stays clear of the coordinate labels below it.
+    var NAME_ANGLE = [0, -60, 60];
     var FILE_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
     function rotate(region, x, y) {
@@ -74,7 +80,7 @@
                 grid.push(column);
             }
             outlines.push([grid[0][0], grid[FILES][0], right[half], right[0], left[half]]);
-            labels.push(rotate(region, 0, 0.865));
+            labels.push(rotate(region, 0, NAME_RADIUS));
             for (file = 0; file < FILES; file++) {
                 for (rank = 0; rank < RANKS; rank++) {
                     cells.push({
@@ -241,6 +247,9 @@
             var label = el(doc, 'text', {
                 'class': 'region-name', x: anchor.x, y: anchor.y, 'font-size': 0.055
             });
+            if (NAME_ANGLE[region]) {
+                label.setAttribute('transform', 'rotate(' + NAME_ANGLE[region] + ' ' + anchor.x + ' ' + anchor.y + ')');
+            }
             label.textContent = NAMES[region];
             svg.appendChild(label);
         });

@@ -36,6 +36,8 @@ Why it is laid out like this:
 
 Only the outer edge of a region is labelled once, not every cell, because 96 coordinates inside 96 cells is unreadable; a letter and a number per region reads like a normal chess diagram.
 
+The player names had to move. Written flat, a name is wider than the band it sits in, and on the two rotated regions its inner end swung back far enough to touch a letter: Black read as one word with its d, Neutral with its e. The names now sit further out, at radius 0.9 instead of 0.865, and follow the arc of the board, tilted 60 degrees on the two rotated regions and level on the bottom one, so the whole word stays outside the letters on every region. The cells, the outlines, the letters and the numbers are untouched. The geometry test that pins the name radius was updated from 0.865 to 0.9, with the reason written next to it.
+
 In the code, `web/js/board.js` gained the label anchors inside its cached geometry (`coords`), one block in `render` that draws them, and two helpers, `fileLetter` and `rankLabel`. No other function changed. `web/style.css` gained one rule, `.coord`.
 
 ## Acceptance criteria
