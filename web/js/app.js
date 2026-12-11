@@ -2,8 +2,7 @@
  * Wires the page together: starts a game, shows the board, sends moves,
  * shows whose turn it is, the result, and the reason for a rejected move.
  * Also saves the game to a file and loads it back (story #18), and marks the
- * squares the selected piece may move to, as the service lists them (story #32),
- * and lists the moves played under the board (story #19).
+ * squares the selected piece may move to, as the service lists them (story #32).
  */
 (function (root) {
     'use strict';
