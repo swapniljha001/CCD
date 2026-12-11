@@ -2,7 +2,7 @@
 
 **Issue:** #31 (S17: legal moves endpoint)
 **Branch:** `31_MS_S17_legal_moves_endpoint`
-**Files:** `joChess-1.0.1-sources/jchess/GameService.java`, `joChess-1.0.1-sources/jchess/GameApi.java`, `tests/jchess/GameApiLegalMovesTest.java` (new).
+**Files:** `joChess-1.0.1-sources/jchess/GameService.java`, `joChess-1.0.1-sources/jchess/GameApi.java`, `tests/jchess/GameApiLegalMovesTest.java` (new), `web/js/board.js`, `web/style.css`, `web/test/web-tests.js`.
 
 ## What the service answers now
 
@@ -24,6 +24,20 @@ Each entry names the square the piece stands on and the square it goes to, both 
 
 `legalMoves()` never calls `move()`. It only asks each piece for `allMoves()`, and that method already returns the squares the piece may legally reach: its own movement rules, filtered by `addIfKingSafe`, which asks the board `isKingSafeAfterMove`. That check plays the move on the board, looks at the king, and puts every square back before it returns, so the board is the same after the call as before it. Because nothing is played and no turn is switched, calling the route once or a hundred times leaves the turn, the status, the winner and all 96 cells exactly as they were.
 
+## Board coordinate labels
+
+The board now says where each square is, in the same numbers the endpoint returns: the files of a region are labelled a to h along the edge it faces outward, and its ranks are labelled 1 to 4 down its left edge, rank 1 on the outside and rank 4 nearest the middle. A label sits on the beige surround just outside the cells, so it never covers a cell and never covers a piece. All three regions are labelled the same way, so the letters and the numbers turn with the board.
+
+Why it is laid out like this:
+
+- The three regions are 8 files by 4 ranks and meet at the centre, so there is no single straight edge to write along. Each region gets its own small ruler: letters along its own outer edge, numbers along its own left edge.
+- Only the outer band of the board is free. The inner tips of the three regions all meet at the centre, and at the start every cell carries a piece, so anything written inside a cell would sit under a piece. Writing in the band keeps all 36 labels clear of the pieces at any board size.
+- The numbers run from the outside in, 1 outermost and 4 innermost, which is the direction a player reads their own side, and it matches the numbers the service uses: file 0 is a, rank 0 is 1.
+
+Only the outer edge of a region is labelled once, not every cell, because 96 coordinates inside 96 cells is unreadable; a letter and a number per region reads like a normal chess diagram.
+
+In the code, `web/js/board.js` gained the label anchors inside its cached geometry (`coords`), one block in `render` that draws them, and two helpers, `fileLetter` and `rankLabel`. No other function changed. `web/style.css` gained one rule, `.coord`.
+
 ## Acceptance criteria
 
 - **AC1: every legal move, and no illegal one.** The list holds exactly the moves of the player to move, and each listed move is accepted by `POST /games/{id}/moves`. A test plays every listed move on a fresh game and expects 200 each time. Squares that hold no piece, squares of the other players, and captures of the player's own pieces never appear.
@@ -42,3 +56,5 @@ Each entry names the square the piece stands on and the square it goes to, both 
 - `theExistingEndpointsKeepTheirShape`
 
 They start the real `GameApi` on a free port with a fixed starter, the way `GameApiTest` does, and talk to it over HTTP.
+
+`web/test/web-tests.js` gained `geometry: coordinate labels for every region sit outside the cells`, which checks that every region has 8 file anchors and 4 rank anchors, that each one is inside the rim, that none of them lands on a cell, and that the letters and numbers read a to h and 1 to 4. The 23 tests that were already there still pass.

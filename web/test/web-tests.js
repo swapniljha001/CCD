@@ -88,6 +88,29 @@ function rawState(extra) {
         close(g.labels[0], 0, 0.865);
         close(g.outlines[1][0], -0.5 * -0.59 - Math.sqrt(3) / 2 * 0.74, Math.sqrt(3) / 2 * -0.59 - 0.5 * 0.74);
     });
+    await test('geometry: coordinate labels for every region sit outside the cells', () => {
+        const g = board.geometry();
+        assert.strictEqual(g.coords.length, 3);
+        const inside = (p, corners) => {
+            let hit = false;
+            for (let i = 0, j = corners.length - 1; i < corners.length; j = i++) {
+                const a = corners[i], b = corners[j];
+                if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) hit = !hit;
+            }
+            return hit;
+        };
+        g.coords.forEach((region, index) => {
+            assert.strictEqual(region.files.length, 8);
+            assert.strictEqual(region.ranks.length, 4);
+            region.files.concat(region.ranks).forEach(p => {
+                assert.ok(Math.hypot(p.x, p.y) < 0.976, 'label outside the rim: ' + p.x + ',' + p.y);
+                const onCell = g.cells.some(c => inside(p, c.corners));
+                assert.ok(!onCell, 'region ' + index + ' label ' + p.x.toFixed(3) + ',' + p.y.toFixed(3) + ' covers a cell');
+            });
+        });
+        assert.deepStrictEqual(g.coords[0].files.map((p, i) => board.fileLetter(i)), ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+        assert.deepStrictEqual(g.coords[0].ranks.map((p, i) => board.rankLabel(i)), ['1', '2', '3', '4']);
+    });
     await test('piece images: desktop theme pictures, black set only for the black player', () => {
         assert.strictEqual(board.pieceImage({ type: 'KING', player: 0 }), 'theme/default/images/King-W.png');
         assert.strictEqual(board.pieceImage({ type: 'KING', player: 2 }), 'theme/default/images/King-W.png');
