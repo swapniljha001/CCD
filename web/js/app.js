@@ -27,6 +27,7 @@
         var boardElement = doc.getElementById('board');
         var statusElement = doc.getElementById('status');
         var messageElement = doc.getElementById('message');
+        var historyElement = doc.getElementById('move-history');
         var newGameButton = doc.getElementById('new-game');
         var saveGameButton = doc.getElementById('save-game');
         var loadGameButton = doc.getElementById('load-game');
@@ -99,6 +100,7 @@
             }).then(function () {
                 busy = false;
                 draw();
+                drawHistory();
             });
         }
 
@@ -119,6 +121,7 @@
             }).then(function () {
                 busy = false;
                 draw();
+                drawHistory();
             });
         }
 
@@ -186,9 +189,16 @@
                 }).then(function () {
                     busy = false;
                     draw();
+                    drawHistory();
                 });
             };
             reader.readAsText(file);
+        }
+
+        // Keeps the move list under the board in step with the moves played, so a
+        // loaded game shows that game's moves and a new game starts from none.
+        function drawHistory() {
+            root.GalahadHistory.render(historyElement, moves, starter);
         }
 
         function loadGame() {

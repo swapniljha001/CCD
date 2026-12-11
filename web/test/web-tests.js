@@ -134,6 +134,7 @@ function rawState(extra) {
         assert.strictEqual((await m.getState(id)).turn, 2);
     });
     const save = require('../js/save.js');
+    const history = require('../js/history.js');
 
     const PAWN = (region, file, rank) => ({ region, file, rank });
     async function playedGame(rng) {
@@ -219,6 +220,37 @@ function rawState(extra) {
         const loaded = save.parse(save.toText(save.build(game.state, game.moves, 0)));
         loaded.starter = 1;
         await assert.rejects(save.replay(game.client, loaded, 3), /kept starting the game with another player/);
+    });
+    await test('history: every move is listed in order with its player and both squares', () => {
+        const moves = [
+            { from: { region: 0, file: 0, rank: 1 }, to: { region: 0, file: 0, rank: 2 } },
+            { from: { region: 1, file: 2, rank: 1 }, to: { region: 1, file: 2, rank: 3 } },
+            { from: { region: 2, file: 7, rank: 1 }, to: { region: 2, file: 7, rank: 2 } }
+        ];
+        const list = history.entries(moves, 0);
+        assert.strictEqual(list.length, 3);
+        assert.deepStrictEqual(list.map(e => e.number), [1, 2, 3]);
+        assert.deepStrictEqual(list.map(e => e.player), [0, 1, 2]);
+        assert.strictEqual(list[0].text, 'Player 1 (White): region 0, file 0, rank 1 to region 0, file 0, rank 2');
+        assert.strictEqual(list[2].text, 'Player 3 (Neutral): region 2, file 7, rank 1 to region 2, file 7, rank 2');
+        assert.deepStrictEqual(history.entries(moves, 1).map(e => e.player), [1, 2, 0]);
+        assert.deepStrictEqual(history.entries(moves, 2).map(e => e.player), [2, 0, 1]);
+    });
+    await test('history: a loaded game shows its own moves, not an empty list', async () => {
+        const game = await playedGame();
+        const played = history.entries(game.moves, 0);
+        const loaded = save.parse(save.toText(save.build(game.state, game.moves, 0)));
+        const replayed = await save.replay(game.client, loaded);
+        const shown = history.entries(replayed.moves, loaded.starter);
+        assert.strictEqual(shown.length, 4);
+        assert.deepStrictEqual(shown.map(e => e.text), played.map(e => e.text));
+        assert.strictEqual(shown[3].text, 'Player 1 (White): region 0, file 1, rank 1 to region 0, file 1, rank 2');
+    });
+    await test('history: a new game starts empty and a broken move is skipped', () => {
+        assert.deepStrictEqual(history.entries([], 0), []);
+        assert.deepStrictEqual(history.entries(null, 0), []);
+        assert.deepStrictEqual(history.entries([{ from: null, to: null }], 0), []);
+        assert.deepStrictEqual(history.entries([{ from: { region: 0, file: 0, rank: 1 }, to: {} }], 0), []);
     });
     console.log(passed + ' passed');
 })();
