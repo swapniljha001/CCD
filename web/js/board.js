@@ -26,6 +26,17 @@
     var SEAM_LENGTH = 0.54;
     var BACK_EDGE = 0.74;
     var BACK_HALF_WIDTH = 0.59;
+    // How far outside a region's edge its coordinate labels sit. The file letters
+    // hug the board so they stay clear of the player name that sits outside them.
+    var FILE_GAP = 0.024;
+    var RANK_GAP = 0.06;
+    // The player name sits outside the coordinate labels, far enough that the two
+    // never touch: the letters stop at BACK_EDGE + FILE_GAP + half a letter.
+    var NAME_RADIUS = 0.9;
+    // The name follows the arc of the board: straight at the bottom region and
+    // tilted on the other two, so it stays clear of the coordinate labels below it.
+    var NAME_ANGLE = [0, -60, 60];
+    var FILE_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
     function rotate(region, x, y) {
         var sine = region === 1 ? SIN_120 : -SIN_120;
@@ -69,7 +80,7 @@
                 grid.push(column);
             }
             outlines.push([grid[0][0], grid[FILES][0], right[half], right[0], left[half]]);
-            labels.push(rotate(region, 0, 0.865));
+            labels.push(rotate(region, 0, NAME_RADIUS));
             for (file = 0; file < FILES; file++) {
                 for (rank = 0; rank < RANKS; rank++) {
                     cells.push({
@@ -95,7 +106,29 @@
             }
             cell.clearance = nearest;
         });
-        return { cells: cells, outlines: outlines, labels: labels };
+        // Coordinate labels: the file letters along the back edge of each region and
+        // the rank numbers along its left edge, both just outside the cells, on the
+        // beige surround, so a label never covers a piece.
+        var coords = [];
+        var backLeft = { x: -BACK_HALF_WIDTH, y: BACK_EDGE };
+        var leftTip = rotate(1, SIN_120 * SEAM_LENGTH, SEAM_LENGTH / 2);
+        var along = { x: leftTip.x - backLeft.x, y: leftTip.y - backLeft.y };
+        var length = Math.hypot(along.x, along.y);
+        var outward = { x: along.y / length, y: -along.x / length };
+        for (region = 0; region < REGIONS; region++) {
+            var fileAnchors = [];
+            for (file = 0; file < FILES; file++) {
+                var across = BACK_HALF_WIDTH * (2.0 * (file + 0.5) / FILES - 1);
+                fileAnchors.push(rotate(region, across, BACK_EDGE + FILE_GAP));
+            }
+            var rankAnchors = [];
+            for (rank = 0; rank < RANKS; rank++) {
+                var edge = interpolate(backLeft, leftTip, (rank + 0.5) / RANKS);
+                rankAnchors.push(rotate(region, edge.x + outward.x * RANK_GAP, edge.y + outward.y * RANK_GAP));
+            }
+            coords.push({ files: fileAnchors, ranks: rankAnchors });
+        }
+        return { cells: cells, outlines: outlines, labels: labels, coords: coords };
     }
 
     var CACHED = null;
@@ -133,6 +166,24 @@
         Object.keys(attributes || {}).forEach(function (key) {
             node.setAttribute(key, attributes[key]);
         });
+        return node;
+    }
+
+    // The letter of a file and the number of a rank, as a player says them out loud:
+    // the outer rank of a region is rank 1, the files run a to h.
+    function fileLetter(file) {
+        return FILE_LETTERS[file];
+    }
+
+    function rankLabel(rank) {
+        return String(rank + 1);
+    }
+
+    function coordinate(doc, anchor, text) {
+        var node = el(doc, 'text', {
+            'class': 'coord', x: anchor.x, y: anchor.y, 'font-size': 0.038
+        });
+        node.textContent = text;
         return node;
     }
 
@@ -196,8 +247,19 @@
             var label = el(doc, 'text', {
                 'class': 'region-name', x: anchor.x, y: anchor.y, 'font-size': 0.055
             });
+            if (NAME_ANGLE[region]) {
+                label.setAttribute('transform', 'rotate(' + NAME_ANGLE[region] + ' ' + anchor.x + ' ' + anchor.y + ')');
+            }
             label.textContent = NAMES[region];
             svg.appendChild(label);
+        });
+        geo.coords.forEach(function (region) {
+            region.files.forEach(function (anchor, file) {
+                svg.appendChild(coordinate(doc, anchor, fileLetter(file)));
+            });
+            region.ranks.forEach(function (anchor, rank) {
+                svg.appendChild(coordinate(doc, anchor, rankLabel(rank)));
+            });
         });
         container.appendChild(svg);
     }
@@ -216,7 +278,7 @@
         return NAMES[piece.player].toLowerCase() + ' ' + piece.type.toLowerCase() + ', ' + where;
     }
 
-    var board = { FILES: FILES, RANKS: RANKS, REGIONS: REGIONS, geometry: boardGeometry, render: render, kingCell: kingCell, sameCell: sameCell, pieceImage: pieceImage };
+    var board = { FILES: FILES, RANKS: RANKS, REGIONS: REGIONS, geometry: boardGeometry, render: render, kingCell: kingCell, sameCell: sameCell, pieceImage: pieceImage, fileLetter: fileLetter, rankLabel: rankLabel };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = board;
     } else {

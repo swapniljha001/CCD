@@ -23,6 +23,8 @@ h1 { margin: 0 0 4px; font-size: 1.6rem; }
 .overlay.selected { fill: rgba(99, 174, 231, 0.63); }
 .overlay.in-check { fill: rgba(224, 110, 97, 0.73); }
 .region-name { fill: #184936; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
+/* File letters and rank numbers of each region, on the beige surround. */
+.coord { fill: #4a4a4a; text-anchor: middle; dominant-baseline: central; }
 .piece { pointer-events: none; }
 .piece circle { stroke: rgba(0, 0, 0, 0.25); stroke-width: 0.008; }
 .piece.player-0 circle { fill: #588dc5; }

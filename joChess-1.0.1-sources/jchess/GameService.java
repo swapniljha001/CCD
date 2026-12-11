@@ -55,6 +55,33 @@ public class GameService
         }
     }
 
+    /** One legal move as plain data: the square the piece stands on and the square it may go to. */
+    public static class LegalMove
+    {
+        /** Region of the start square. */
+        public final int fromRegion;
+        /** File of the start square. */
+        public final int fromFile;
+        /** Rank of the start square. */
+        public final int fromRank;
+        /** Region of the target square. */
+        public final int toRegion;
+        /** File of the target square. */
+        public final int toFile;
+        /** Rank of the target square. */
+        public final int toRank;
+
+        LegalMove(Square from, Square to)
+        {
+            this.fromRegion = from.getRegion();
+            this.fromFile = from.pozX;
+            this.fromRank = from.pozY;
+            this.toRegion = to.getRegion();
+            this.toFile = to.pozX;
+            this.toRank = to.pozY;
+        }
+    }
+
     private final Game game;
 
     /** Starts a new game with a random player moving first. */
@@ -128,5 +155,45 @@ public class GameService
         Player winner = game.getWinner();
         return new State(game.getActivePlayer().color.name(), winner == null ? "playing" : "finished",
                 winner == null ? null : winner.color.name(), cells);
+    }
+
+    /**
+     * Lists every legal move for the player whose turn it is, and changes nothing.
+     *
+     * The list is read from the pieces themselves: a piece can reach the squares its own
+     * movement rules allow that also leave its king safe, which is the same test the move
+     * endpoint applies before it accepts a move. Nothing is played, so the turn, the status,
+     * the winner and all 96 cells stay exactly as they were however often this is called.
+     *
+     * @return every legal move as plain numbers, empty when the game is over
+     */
+    public synchronized List<LegalMove> legalMoves()
+    {
+        List<LegalMove> moves = new ArrayList<LegalMove>();
+        if (game.getWinner() != null || game.blockedChessboard)
+        {
+            return moves;
+        }
+        Player active = game.getActivePlayer();
+        BoardTopology topology = BoardTopology.THREE_PLAYER;
+        for (int region = 0; region < topology.regionCount; region++)
+        {
+            for (int file = 0; file < topology.filesPerRegion; file++)
+            {
+                for (int rank = 0; rank < topology.ranksPerRegion; rank++)
+                {
+                    Square from = game.chessboard.getSquareAt(region, file, rank);
+                    if (from == null || from.piece == null || from.piece.player != active)
+                    {
+                        continue;
+                    }
+                    for (Square to : from.piece.allMoves())
+                    {
+                        moves.add(new LegalMove(from, to));
+                    }
+                }
+            }
+        }
+        return moves;
     }
 }
