@@ -37,3 +37,8 @@ h1 { margin: 0 0 4px; font-size: 1.6rem; }
 .legend { text-align: center; margin-top: 12px; color: #444; }
 .swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #000; margin: 0 4px 0 12px; vertical-align: middle; }
 .swatch.player-0 { background: #588dc5; } .swatch.player-1 { background: #d1897a; } .swatch.player-2 { background: #62a77f; }
+/* The moves played, under the board (story #19): one line per move, numbered. */
+.history { margin: 16px auto 0; max-width: 620px; }
+.history h2 { margin: 0 0 4px; font-size: 1rem; }
+.move-history { margin: 0; padding-left: 1.6em; max-height: 180px; overflow-y: auto; font-size: 0.9rem; }
+.move-history li { margin: 1px 0; }
