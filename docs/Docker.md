@@ -58,7 +58,7 @@ Batch 4 - stop and clean:
 ## What each file says, line by line
 
 ### Dockerfile (two stages)
-- Stage 1 `build`: starts from a Maven image, copies `pom.xml`, the sources and the tests, and runs `mvn clean package`. Result: `MyOpenChess-standalone.jar` (the jar with all libraries inside).
+- Stage 1 `build`: starts from a Maven image, copies `pom.xml`, the sources and the tests, and runs `mvn clean package` with `-DskipTests`. Result: `MyOpenChess-standalone.jar` (the jar with all libraries inside). The tests run in CI, not in the image build.
 - Stage 2 `run`: starts from a small Java-runtime-only image, copies only the jar, exposes port 8080, and starts `jchess.WebMain` (the headless server from S5).
 - `ENV JCHESS_HOST=0.0.0.0`: inside Docker the game server must listen on every network card, otherwise the web container cannot reach it (that was the 502 Bad Gateway). Without this variable, for example in IntelliJ, the server still listens only on localhost, exactly as before.
 - Why two stages: the build tools stay out of the final image, so the image we run is small.
