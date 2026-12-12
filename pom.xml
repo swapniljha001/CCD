@@ -13,6 +13,7 @@
     <properties>
         <maven.compiler.release>8</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <guice.version>5.1.0</guice.version>
     </properties>
 
     <dependencies>
@@ -26,6 +27,13 @@
             <groupId>org.jdesktop</groupId>
             <artifactId>swing-worker</artifactId>
             <version>1.1</version>
+        </dependency>
+
+        <!-- Dependency injection: the container in jchess.Container is built with Guice. -->
+        <dependency>
+            <groupId>com.google.inject</groupId>
+            <artifactId>guice</artifactId>
+            <version>${guice.version}</version>
         </dependency>
 
         <dependency>
