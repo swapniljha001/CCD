@@ -56,206 +56,37 @@ public class Knight extends Piece
         orgImage = image;
     }
 
-    /**
-     *  Annotation to superclass Piece changing pawns location
-     * @return  ArrayList with new possition of pawn
-     */
+    private static final int[][] JUMPS = {
+        {-2, 1}, {-1, 2}, {1, 2}, {2, 1},
+        {2, -1}, {1, -2}, {-1, -2}, {-2, -1}
+    };
+
     @Override
-    public ArrayList allMoves()
+    ArrayList<Square> attackSquares()
     {
-        ArrayList list = new ArrayList();
-
-        // knight all moves
-        //  _______________ Y:
-        // |_|_|_|_|_|_|_|_|7
-        // |_|_|_|_|_|_|_|_|6
-        // |_|_|2|_|3|_|_|_|5
-        // |_|1|_|_|_|4|_|_|4
-        // |_|_|_|K|_|_|_|_|3
-        // |_|8|_|_|_|5|_|_|2
-        // |_|_|7|_|6|_|_|_|1
-        // |_|_|_|_|_|_|_|_|0
-        //X:0 1 2 3 4 5 6 7
-        //
-
-        int newX, newY;
-
-        //1
-        newX = this.square.pozX - 2;
-        newY = this.square.pozY + 1;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
+        ArrayList<Square> squares = new ArrayList<Square>();
+        if (square != null)
         {
-            if (this.player.color == Player.colors.white) //white
+            for (int[] jump : JUMPS)
             {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
+                int file = Integer.signum(jump[0]);
+                int rank = Integer.signum(jump[1]);
+                int straightFile = Math.abs(jump[0]) == 2 ? file : 0;
+                int straightRank = Math.abs(jump[1]) == 2 ? rank : 0;
+                addJump(squares, straightFile, straightRank, file, rank);
+                addJump(squares, file, rank, straightFile, straightRank);
             }
         }
+        return squares;
+    }
 
-        //2
-        newX = this.square.pozX - 1;
-        newY = this.square.pozY + 2;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
+    private void addJump(ArrayList<Square> squares, int firstFile, int firstRank, int lastFile, int lastRank)
+    {
+        // Both orders of the axial and diagonal legs can reach a seam. A jump ignores the intermediate piece.
+        for (BoardTopology.Step first : chessboard.steps(square, firstFile, firstRank))
         {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
+            int direction = first.region == square.getRegion() ? 1 : -1;
+            addStep(squares, chessboard.squareAt(first), direction * lastFile, direction * lastRank);
         }
-
-        //3
-        newX = this.square.pozX + 1;
-        newY = this.square.pozY + 2;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
-        {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-        }
-
-        //4
-        newX = this.square.pozX + 2;
-        newY = this.square.pozY + 1;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
-        {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-        }
-
-        //5
-        newX = this.square.pozX + 2;
-        newY = this.square.pozY - 1;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
-        {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-        }
-
-        //6
-        newX = this.square.pozX + 1;
-        newY = this.square.pozY - 2;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
-        {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-        }
-
-        //7
-        newX = this.square.pozX - 1;
-        newY = this.square.pozY - 2;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
-        {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-        }
-
-        //8
-        newX = this.square.pozX - 2;
-        newY = this.square.pozY - 1;
-
-        if (!isout(newX, newY) && checkPiece(newX, newY))
-        {
-            if (this.player.color == Player.colors.white) //white
-            {
-                if (this.chessboard.kingWhite.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-            else //or black
-            {
-                if (this.chessboard.kingBlack.willBeSafeWhenMoveOtherPiece(this.square, chessboard.squares[newX][newY]))
-                {
-                    list.add(chessboard.squares[newX][newY]);
-                }
-            }
-        }
-
-        return list;
     }
 }

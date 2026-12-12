@@ -115,7 +115,8 @@ public class JChessTabbedPane extends JTabbedPane implements MouseListener, Imag
         if (this.getTabCount() > 0)
         {
             Rectangle rect = this.getBoundsAt(this.getTabCount() - 1);
-            this.addIconRect = new Rectangle(rect.x + rect.width + 5, rect.y, this.addIcon.getWidth(this), this.addIcon.getHeight(this));
+            this.addIconRect = rect == null ? null : new Rectangle(rect.x + rect.width + 5, rect.y,
+                    this.addIcon.getWidth(this), this.addIcon.getHeight(this));
         }
         else
         {
@@ -140,6 +141,7 @@ public class JChessTabbedPane extends JTabbedPane implements MouseListener, Imag
     public void paint(Graphics g)
     {
         super.paint(g);
+        updateAddIconRect();
         Rectangle rect = this.getAddIconRect();
         if (rect != null)
         {

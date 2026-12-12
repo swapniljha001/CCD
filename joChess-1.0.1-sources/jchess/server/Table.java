@@ -59,33 +59,33 @@ public class Table
         player1Set = new Settings();
         player2Set = new Settings();
 
-        player1Set.gameMode = Settings.gameModes.newGame;
-        player1Set.playerWhite.setName(clientPlayer1.nick);
-        player1Set.playerBlack.setName(clientPlayer2.nick);
-        player1Set.playerWhite.setType(Player.playerTypes.localUser);
-        player1Set.playerBlack.setType(Player.playerTypes.networkUser);
-        player1Set.gameType = Settings.gameTypes.network;
-        player1Set.upsideDown = true;
+        player1Set.setGameMode(Settings.gameModes.newGame);
+        player1Set.getPlayerWhite().setName(clientPlayer1.nick);
+        player1Set.getPlayerBlack().setName(clientPlayer2.nick);
+        player1Set.getPlayerWhite().setType(Player.playerTypes.localUser);
+        player1Set.getPlayerBlack().setType(Player.playerTypes.networkUser);
+        player1Set.setGameType(Settings.gameTypes.network);
+        player1Set.setUpsideDown(true);
 
-        player2Set.gameMode = Settings.gameModes.newGame;
-        player2Set.playerWhite.setName(clientPlayer1.nick);
-        player2Set.playerBlack.setName(clientPlayer2.nick);
-        player2Set.playerWhite.setType(Player.playerTypes.networkUser);
-        player2Set.playerBlack.setType(Player.playerTypes.localUser);
-        player2Set.gameType = Settings.gameTypes.network;
-        player2Set.upsideDown = false;
+        player2Set.setGameMode(Settings.gameModes.newGame);
+        player2Set.getPlayerWhite().setName(clientPlayer1.nick);
+        player2Set.getPlayerBlack().setName(clientPlayer2.nick);
+        player2Set.getPlayerWhite().setType(Player.playerTypes.networkUser);
+        player2Set.getPlayerBlack().setType(Player.playerTypes.localUser);
+        player2Set.setGameType(Settings.gameTypes.network);
+        player2Set.setUpsideDown(false);
 
         if (canObserversJoin())
         {
             observerSettings = new Settings();
 
-            observerSettings.gameMode = Settings.gameModes.newGame;
-            observerSettings.playerWhite.setName(clientPlayer1.nick);
-            observerSettings.playerBlack.setName(clientPlayer2.nick);
-            observerSettings.playerWhite.setType(Player.playerTypes.networkUser);
-            observerSettings.playerBlack.setType(Player.playerTypes.networkUser);
-            observerSettings.gameType = Settings.gameTypes.network;
-            observerSettings.upsideDown = true;
+            observerSettings.setGameMode(Settings.gameModes.newGame);
+            observerSettings.getPlayerWhite().setName(clientPlayer1.nick);
+            observerSettings.getPlayerBlack().setName(clientPlayer2.nick);
+            observerSettings.getPlayerWhite().setType(Player.playerTypes.networkUser);
+            observerSettings.getPlayerBlack().setType(Player.playerTypes.networkUser);
+            observerSettings.setGameType(Settings.gameTypes.network);
+            observerSettings.setUpsideDown(true);
         }
     }
 
@@ -94,21 +94,15 @@ public class Table
 
         Server.print("running function: sendSettingsToAll()");
 
-        clientPlayer1.output.writeUTF("#settings");
-        clientPlayer1.output.writeObject(player1Set);
-        clientPlayer1.output.flush();
+        clientPlayer1.sendSettings(player1Set);
 
-        clientPlayer2.output.writeUTF("#settings");
-        clientPlayer2.output.writeObject(player2Set);
-        clientPlayer2.output.flush();
+        clientPlayer2.sendSettings(player2Set);
 
         if (canObserversJoin())
         {
             for (SClient observer : clientObservers)
             {
-                observer.output.writeUTF("#settings");
-                observer.output.writeObject(observerSettings);
-                observer.output.flush();
+                observer.sendSettings(observerSettings);
             }
         }
     }
@@ -119,20 +113,14 @@ public class Table
     {
         SClient observer = clientObservers.get(clientObservers.size() - 1);
 
-        observer.output.writeUTF("#settings");
-        observer.output.writeObject(observerSettings);
-        observer.output.flush();
+        observer.sendSettings(observerSettings);
 
         for (Move m : movesList)
         {
-            observer.output.writeUTF("#move");
-            observer.output.writeInt(m.bX);
-            observer.output.writeInt(m.bY);
-            observer.output.writeInt(m.eX);
-            observer.output.writeInt(m.eY);
+            observer.queueReplayMove(m.bX, m.bY, m.eX, m.eY);
 
         }
-        observer.output.flush();
+        observer.flushReplayMoves();
     }
 
     //send new move to other clients without himself
@@ -143,23 +131,13 @@ public class Table
         if (sender == clientPlayer1 || sender == clientPlayer2) //only player1 and player2 can move
         {
             SClient receiver = (clientPlayer1 == sender) ? clientPlayer2 : clientPlayer1;
-            receiver.output.writeUTF("#move");
-            receiver.output.writeInt(beginX);
-            receiver.output.writeInt(beginY);
-            receiver.output.writeInt(endX);
-            receiver.output.writeInt(endY);
-            receiver.output.flush();
+            receiver.sendMove(beginX, beginY, endX, endY);
             
             if (canObserversJoin())
             {
                 for (SClient observer : clientObservers)
                 {
-                    observer.output.writeUTF("#move");
-                    observer.output.writeInt(beginX);
-                    observer.output.writeInt(beginY);
-                    observer.output.writeInt(endX);
-                    observer.output.writeInt(endY);
-                    observer.output.flush();
+                    observer.sendMove(beginX, beginY, endX, endY);
                 }
             }
 
@@ -189,15 +167,13 @@ public class Table
         if( sender == clientPlayer1 || sender == clientPlayer2 )
         {
             SClient receiver = (clientPlayer1 == sender) ? clientPlayer2 : clientPlayer1;
-            receiver.output.writeUTF( msg );
-            receiver.output.flush();
+            receiver.sendControl(msg);
             
             if (canObserversJoin())
             {
                 for (SClient observer : clientObservers)
                 {
-                    observer.output.writeUTF( msg );
-                    observer.output.flush();
+                    observer.sendControl(msg);
                 }
             }            
         }
@@ -209,8 +185,7 @@ public class Table
         if( sender == clientPlayer1 || sender == clientPlayer2 )
         {
             SClient receiver = (clientPlayer1 == sender) ? clientPlayer2 : clientPlayer1;
-            receiver.output.writeUTF( msg );
-            receiver.output.flush();     
+            receiver.sendControl(msg);     
         }
     }
 
@@ -224,21 +199,18 @@ public class Table
         {
             if (clientPlayer1 != sender)
             {
-                clientPlayer1.output.writeUTF("#errorConnection");
-                clientPlayer1.output.flush();
+                clientPlayer1.sendControl("#errorConnection");
             }
             if (clientPlayer2 != sender)
             {
-                clientPlayer2.output.writeUTF("#errorConnection");
-                clientPlayer2.output.flush();
+                clientPlayer2.sendControl("#errorConnection");
             }
 
             if (canObserversJoin())
             {
                 for (SClient observer : clientObservers)
                 {
-                    observer.output.writeUTF("#errorConnection");
-                    observer.output.flush();
+                    observer.sendControl("#errorConnection");
                 }
             }
         }
@@ -250,25 +222,19 @@ public class Table
 
         if (clientPlayer1 != null)
         {
-            clientPlayer1.output.writeUTF("#message");
-            clientPlayer1.output.writeUTF(str);
-            clientPlayer1.output.flush();
+            clientPlayer1.sendMessage(str);
         }
 
         if (clientPlayer2 != null)
         {
-            clientPlayer2.output.writeUTF("#message");
-            clientPlayer2.output.writeUTF(str);
-            clientPlayer2.output.flush();
+            clientPlayer2.sendMessage(str);
         }
 
         if (canObserversJoin())
         {
             for (SClient observer : clientObservers)
             {
-                observer.output.writeUTF("#message");
-                observer.output.writeUTF(str);
-                observer.output.flush();
+                observer.sendMessage(str);
             }
         }
     }

@@ -64,7 +64,7 @@ public class GUI
         try
         {
             String imageLink = "theme/" + configFile.getProperty("THEME", "default") + "/images/" + name;
-            System.out.println(configFile.getProperty("THEME"));
+            // System.out.println(configFile.getProperty("THEME"));
             url = JChessApp.class.getResource(imageLink);
             img = tk.getImage(url);
 
@@ -96,11 +96,16 @@ public class GUI
         return path;
     }
 
+    static File getConfigFilePath()
+    {
+        return new File(GUI.getJarPath() + File.separator + "config.txt");
+    }
+
     static Properties getConfigFile()
     {
         Properties defConfFile = new Properties();
         Properties confFile = new Properties();
-        File outFile = new File(GUI.getJarPath() + File.separator + "config.txt");
+        File outFile = GUI.getConfigFilePath();
         try
         {
             // defConfFile.load(GUI.class.getResourceAsStream("config.txt"));
@@ -137,7 +142,7 @@ public class GUI
         }
         try
         {   
-            confFile.load(new FileInputStream("config.txt"));
+            confFile.load(new FileInputStream(outFile));
         }
         catch (java.io.IOException exc)
         {

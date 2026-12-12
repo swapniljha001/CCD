@@ -31,7 +31,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
 /**
-Class to represent a piece (any kind) - this class should be extended to represent pawn, bishop etc.
+ Class to represent a piece (any kind) - this class should be extended to represent pawn, bishop etc.
  */
 public abstract class Piece
 {
@@ -136,7 +136,7 @@ public abstract class Piece
         }
     }
     //void setImages(String white, String black) {
-        /* method set image to black or white (depends on player color)
+    /* method set image to black or white (depends on player color)
      * @white: String with name of image with white piece
      * @black: String with name of image with black piece
      * */
@@ -149,60 +149,81 @@ public abstract class Piece
     //     }
     //  }/*--endOf-setImages(String white, String black)--*/
 
-    abstract public ArrayList allMoves();
-
-    /** Method is useful for out of bounds protection
-     * @param x  x position on chessboard
-     * @param y y position on chessboard
-     * @return true if parameters are out of bounds (array)
-     * */
-    protected boolean isout(int x, int y)
+    public ArrayList<Square> allMoves()
     {
-        if (x < 0 || x > 7 || y < 0 || y > 7)
+        ArrayList<Square> moves = new ArrayList<Square>();
+        if (square != null)
         {
-            return true;
+            for (Square target : attackSquares())
+            {
+                addIfKingSafe(moves, target);
+            }
         }
-        return false;
+        return moves;
     }
 
-    /** 
-     * @param x y position on chessboard
-     * @param y  y position on chessboard
-     * @return true if can move, false otherwise
-     * */
-    protected boolean checkPiece(int x, int y)
+    /** Squares attacked by this piece, including the first occupied square along each ray. */
+    abstract ArrayList<Square> attackSquares();
+
+    protected void addIfKingSafe(ArrayList<Square> moves, Square target)
     {
-        if (chessboard.squares[x][y].piece != null
-                && chessboard.squares[x][y].piece.name.equals("King"))
+        if (chessboard.isKingSafeAfterMove(square, target))
         {
-            return false;
+            moves.add(target);
         }
-        Piece piece = chessboard.squares[x][y].piece;
-        if (piece == null || //if this sqhuare is empty
-                piece.player != this.player) //or piece is another player
-        {
-            return true;
-        }
-        return false;
     }
 
-    /** Method check if piece has other owner than calling piece
-     * @param x x position on chessboard
-     * @param y y position on chessboard
-     * @return true if owner(player) is different
-     * */
-    protected boolean otherOwner(int x, int y)
+    protected void addStep(ArrayList<Square> squares, Square from, int fileDelta, int rankDelta)
     {
-        Square sq = chessboard.squares[x][y];
-        if (sq.piece == null)
+        for (BoardTopology.Step step : chessboard.steps(from, fileDelta, rankDelta))
         {
-            return false;
+            addDestination(squares, chessboard.squareAt(step));
         }
-        if (this.player != sq.piece.player)
+    }
+
+    protected void addDestination(ArrayList<Square> squares, Square target)
+    {
+        if (!squares.contains(target))
         {
-            return true;
+            squares.add(target);
         }
-        return false;
+    }
+
+    protected void addStraightRays(ArrayList<Square> squares)
+    {
+        addRay(squares, 0, 1);
+        addRay(squares, 0, -1);
+        addRay(squares, -1, 0);
+        addRay(squares, 1, 0);
+    }
+
+    protected void addDiagonalRays(ArrayList<Square> squares)
+    {
+        addRay(squares, -1, 1);
+        addRay(squares, -1, -1);
+        addRay(squares, 1, 1);
+        addRay(squares, 1, -1);
+    }
+
+    private void addRay(ArrayList<Square> squares, int fileDelta, int rankDelta)
+    {
+        if (square != null)
+        {
+            extendRay(squares, square, fileDelta, rankDelta);
+        }
+    }
+
+    private void extendRay(ArrayList<Square> squares, Square from, int fileDelta, int rankDelta)
+    {
+        for (BoardTopology.Step step : chessboard.steps(from, fileDelta, rankDelta))
+        {
+            Square target = chessboard.squareAt(step);
+            addDestination(squares, target);
+            if (target.piece == null)
+            {
+                extendRay(squares, target, step.fileDelta, step.rankDelta);
+            }
+        }
     }
 
     public String getSymbol()

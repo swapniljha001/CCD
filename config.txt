@@ -1,2 +1,0 @@
-#Fri Oct 23 13:08:32 CEST 2026
-THEME=default

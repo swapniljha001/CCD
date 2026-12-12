@@ -28,13 +28,14 @@ import java.net.SocketException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import jchess.server.Server;
+import jchess.Settings;
 
 class SClient implements Runnable //connecting client
 {
 
     private Socket s;
     public ObjectInputStream input;
-    public ObjectOutputStream output;
+    private ObjectOutputStream output;
     public String nick;
     private Table table;
     protected boolean wait4undoAnswer = false;
@@ -49,6 +50,49 @@ class SClient implements Runnable //connecting client
 
         Thread thread = new Thread(this);
         thread.start();
+    }
+
+    // Keep the wire format and flush boundaries inside this connection.
+    void sendSettings(Settings settings) throws IOException
+    {
+        output.writeUTF("#settings");
+        output.writeObject(settings);
+        output.flush();
+    }
+
+    void sendMove(int beginX, int beginY, int endX, int endY) throws IOException
+    {
+        queueReplayMove(beginX, beginY, endX, endY);
+        flushReplayMoves();
+    }
+
+    // Replay writes all historical moves before one final flush.
+    void queueReplayMove(int beginX, int beginY, int endX, int endY) throws IOException
+    {
+        output.writeUTF("#move");
+        output.writeInt(beginX);
+        output.writeInt(beginY);
+        output.writeInt(endX);
+        output.writeInt(endY);
+    }
+
+    void flushReplayMoves() throws IOException
+    {
+        output.flush();
+    }
+
+    // A control message is one UTF marker, unlike a chat message.
+    void sendControl(String marker) throws IOException
+    {
+        output.writeUTF(marker);
+        output.flush();
+    }
+
+    void sendMessage(String message) throws IOException
+    {
+        output.writeUTF("#message");
+        output.writeUTF(message);
+        output.flush();
     }
 
     public void run() //listening

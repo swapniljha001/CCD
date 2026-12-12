@@ -24,6 +24,7 @@ import java.awt.*;
 import javax.swing.*;
 import java.awt.event.ActionListener;
 import java.awt.event.ActionEvent;
+import java.util.List;
 
 /** Class responsible for promotion of a pawn.
  * When pawn reach the end of the chessboard it can be change to rook,
@@ -31,7 +32,7 @@ import java.awt.event.ActionEvent;
  * @param parent Information about the current piece
  * @param color The player color
  */
-public class PawnPromotionWindow extends JDialog implements ActionListener
+public class PawnPromotionWindow extends JDialog implements ActionListener, PromotionChooser
 {
 
     JButton knightButton;
@@ -51,7 +52,7 @@ public class PawnPromotionWindow extends JDialog implements ActionListener
         this.setMaximumSize(new Dimension(520, 130));
         this.setResizable(false);
         this.setLayout(new GridLayout(1, 4));
-        //this.setDefaultCloseOperation(EXIT_ON_CLOSE);
+        this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
         this.gbl = new GridBagLayout();
         this.gbc = new GridBagConstraints();
@@ -100,10 +101,26 @@ public class PawnPromotionWindow extends JDialog implements ActionListener
         {
             result = "Bishop";
         }
-        else //knight
+        else if (arg0.getSource() == knightButton)
         {
             result = "Knight";
         }
-        this.setVisible(false);
+        if (PromotionPolicy.isAllowed(result))
+        {
+            this.setVisible(false);
+        }
+    }
+
+    @Override
+    public String choose(List<String> allowedChoices)
+    {
+        result = "";
+        queenButton.setVisible(allowedChoices.contains("Queen"));
+        rookButton.setVisible(allowedChoices.contains("Rook"));
+        bishopButton.setVisible(allowedChoices.contains("Bishop"));
+        knightButton.setVisible(allowedChoices.contains("Knight"));
+        setVisible(true);
+        PromotionPolicy.validateChoice(result);
+        return result;
     }
 }

@@ -32,28 +32,29 @@ public class Settings implements Serializable
 {
 
     private static ResourceBundle loc = null;
-    public int timeForGame;
-    public boolean runningChat;
-    public boolean runningGameClock;
-    public boolean timeLimitSet;//tel us if player choose time 4 game or it's infinity
-    public boolean upsideDown;
+    private int timeForGame;
+    private boolean runningChat;
+    private boolean runningGameClock;
+    private boolean timeLimitSet;
+    private boolean upsideDown;
 
     public enum gameModes
     {
 
         newGame, loadGame
     }
-    public gameModes gameMode;
-    public Player playerWhite;
-    public Player playerBlack;
+    private gameModes gameMode;
+    private Player playerWhite;
+    private Player playerBlack;
+    private final Player playerNeutral = new Player("", "neutral");
 
     public enum gameTypes
     {
 
         local, network
     }
-    public gameTypes gameType;
-    public boolean renderLabels = true;
+    private gameTypes gameType;
+    private boolean renderLabels = true;
 
     public Settings()
     {
@@ -73,6 +74,98 @@ public class Settings implements Serializable
         return this.timeForGame;
     }
 
+    public void setTimeLimit(int timeForGame)
+    {
+        this.timeForGame = timeForGame;
+        this.timeLimitSet = true;
+    }
+
+    public void clearTimeLimit()
+    {
+        this.timeForGame = 0;
+        this.timeLimitSet = false;
+    }
+
+    public boolean isTimeLimitSet()
+    {
+        return this.timeLimitSet;
+    }
+
+    public boolean isRunningChat()
+    {
+        return this.runningChat;
+    }
+
+    public void setRunningChat(boolean runningChat)
+    {
+        this.runningChat = runningChat;
+    }
+
+    public boolean isRunningGameClock()
+    {
+        return this.runningGameClock;
+    }
+
+    public void setRunningGameClock(boolean runningGameClock)
+    {
+        this.runningGameClock = runningGameClock;
+    }
+
+    public boolean isUpsideDown()
+    {
+        return this.upsideDown;
+    }
+
+    public void setUpsideDown(boolean upsideDown)
+    {
+        this.upsideDown = upsideDown;
+    }
+
+    public gameModes getGameMode()
+    {
+        return this.gameMode;
+    }
+
+    public void setGameMode(gameModes gameMode)
+    {
+        this.gameMode = gameMode;
+    }
+
+    public Player getPlayerWhite()
+    {
+        return this.playerWhite;
+    }
+
+    public Player getPlayerBlack()
+    {
+        return this.playerBlack;
+    }
+
+    Player getPlayerNeutral()
+    {
+        return playerNeutral;
+    }
+
+    public gameTypes getGameType()
+    {
+        return this.gameType;
+    }
+
+    public void setGameType(gameTypes gameType)
+    {
+        this.gameType = gameType;
+    }
+
+    public boolean isRenderLabels()
+    {
+        return this.renderLabels;
+    }
+
+    public void setRenderLabels(boolean renderLabels)
+    {
+        this.renderLabels = renderLabels;
+    }
+
     public static String lang(String key)
     {
         if (Settings.loc == null)
@@ -89,7 +182,6 @@ public class Settings implements Serializable
         {
             result = key;
         }
-        System.out.println(Settings.loc.getLocale().toString());
         return result;
     }
 }

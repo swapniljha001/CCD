@@ -1,0 +1,44 @@
+body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f1ea; color: #222; }
+header, main { max-width: 760px; margin: 0 auto; }
+h1 { margin: 0 0 4px; font-size: 1.6rem; }
+.subtitle, .mode { margin: 2px 0; color: #555; }
+.mode:empty { display: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 12px 0; }
+.controls button { padding: 6px 14px; font-size: 1rem; cursor: pointer; }
+.status { font-weight: 600; margin: 8px 0 4px; }
+.message { min-height: 1.4em; margin: 4px 0 8px; }
+.message.error { color: #b00020; font-weight: 600; }
+.board { margin: 0 auto; }
+.board svg { display: block; }
+/* Same colours as Chessboard.java: beige surround, green/cream cells. */
+.surround { fill: #e8dab7; }
+.rim { fill: none; stroke: #184936; stroke-width: 0.007; }
+.region-base { fill: #184936; }
+.cell { cursor: pointer; }
+.cell.light { fill: #f9eed2; }
+.cell.dark { fill: #184936; }
+.cell:focus { outline: none; }
+.cell:focus-visible { stroke: #1a73e8; stroke-width: 0.02; }
+.overlay { pointer-events: none; }
+.overlay.selected { fill: rgba(99, 174, 231, 0.63); }
+.overlay.in-check { fill: rgba(224, 110, 97, 0.73); }
+/* The squares the selected piece may move to (story #32): the selection colour,
+   lighter so a piece on the square stays clear, and a dot in the middle of it. */
+.overlay.legal { fill: rgba(99, 174, 231, 0.42); }
+.mark-dot { fill: rgba(99, 174, 231, 0.95); stroke: #184936; stroke-width: 0.01; pointer-events: none; }
+.region-name { fill: #184936; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
+/* File letters and rank numbers of each region, on the beige surround. */
+.coord { fill: #4a4a4a; text-anchor: middle; dominant-baseline: central; }
+.piece { pointer-events: none; }
+.piece circle { stroke: rgba(0, 0, 0, 0.25); stroke-width: 0.008; }
+.piece.player-0 circle { fill: #588dc5; }
+.piece.player-1 circle { fill: #d1897a; }
+.piece.player-2 circle { fill: #62a77f; }
+.legend { text-align: center; margin-top: 12px; color: #444; }
+.swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #000; margin: 0 4px 0 12px; vertical-align: middle; }
+.swatch.player-0 { background: #588dc5; } .swatch.player-1 { background: #d1897a; } .swatch.player-2 { background: #62a77f; }
+/* The moves played, under the board (story #19): one line per move, numbered. */
+.history { margin: 16px auto 0; max-width: 620px; }
+.history h2 { margin: 0 0 4px; font-size: 1rem; }
+.move-history { margin: 0; padding-left: 1.6em; max-height: 180px; overflow-y: auto; font-size: 0.9rem; }
+.move-history li { margin: 1px 0; }

@@ -49,6 +49,12 @@ public class JChessView extends FrameView implements ActionListener, ComponentLi
         return newGUI;
     }
 
+    void showLocalGame(Game game)
+    {
+        gamesPane.addTab(game.localTitle(), game);
+        gamesPane.setSelectedComponent(game);
+    }
+
     public void actionPerformed(ActionEvent event)
     {
         Object target = event.getSource();
@@ -64,45 +70,15 @@ public class JChessView extends FrameView implements ActionListener, ComponentLi
                 JOptionPane.showMessageDialog(null, Settings.lang("save_not_called_for_tab"));
                 return;
             }
-            while (true)
-            {//until
-                JFileChooser fc = new JFileChooser();
-                int retVal = fc.showSaveDialog(this.gamesPane);
-                if (retVal == JFileChooser.APPROVE_OPTION)
+            JFileChooser chooser = new JFileChooser();
+            if (chooser.showSaveDialog(gamesPane) == JFileChooser.APPROVE_OPTION)
+            {
+                File file = chooser.getSelectedFile();
+                if (!file.exists() || JOptionPane.showConfirmDialog(gamesPane, Settings.lang("file_exists"),
+                        Settings.lang("file_exists"), JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
                 {
-                    File selFile = fc.getSelectedFile();
-                    Game tempGUI = (Game) this.gamesPane.getComponentAt(this.gamesPane.getSelectedIndex());
-                    if (!selFile.exists())
-                    {
-                        try
-                        {
-                            selFile.createNewFile();
-                        }
-                        catch (java.io.IOException exc)
-                        {
-                            System.out.println("error creating file: " + exc);
-                        }
-                    }
-                    else if (selFile.exists())
-                    {
-                        int opt = JOptionPane.showConfirmDialog(tempGUI, Settings.lang("file_exists"), Settings.lang("file_exists"), JOptionPane.YES_NO_OPTION);
-                        if (opt == JOptionPane.NO_OPTION)//if user choose to now overwrite
-                        {
-                            continue; // go back to file choose
-                        }
-                    }
-                    if (selFile.canWrite())
-                    {
-                        tempGUI.saveGame(selFile);
-                    }
-                    System.out.println(fc.getSelectedFile().isFile());
-                    break;
+                    getActiveTabGame().saveGame(file);
                 }
-                else if (retVal == JFileChooser.CANCEL_OPTION)
-                {
-                    break;
-                }
-                ///JChessView.gui.game.saveGame(fc.);
             }
         }
         else if (target == loadGameItem)
@@ -219,9 +195,7 @@ public class JChessView extends FrameView implements ActionListener, ComponentLi
             
         }
         promotionBox.setColor(color);
-        JChessApp.getApplication().show(promotionBox);
-
-        return promotionBox.result;
+        return promotionBox.choose(PromotionPolicy.allowedChoices());
     }
 
     public String showSaveWindow() {
