@@ -1,5 +1,6 @@
 package jchess;
 
+import com.google.inject.Inject;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
@@ -32,13 +33,12 @@ public class GameApi
     private HttpServer server;
     private String bindHost;
 
-    /** Creates the web layer. Each new game it starts is a real GameService. */
-    public GameApi()
-    {
-        this(GameService::new);
-    }
-
-    /** The supplier makes each new game, so a test can supply a game with a fixed starter. */
+    /**
+     * Creates the web layer. The supplier makes each new game, so the game is never built here:
+     * the container in jchess.AppModule decides what a game is, and a test can hand in a fake.
+     * @param newGame makes one fresh game for every POST /games
+     */
+    @Inject
     GameApi(Supplier<GameService> newGame)
     {
         this.newGame = newGame;

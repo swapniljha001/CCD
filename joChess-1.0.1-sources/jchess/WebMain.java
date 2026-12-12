@@ -13,10 +13,13 @@ public final class WebMain
     {
     }
 
-    /** Starts the server on the given port. Port 0 lets the system pick a free port. */
+    /**
+     * Starts the server on the given port. Port 0 lets the system pick a free port.
+     * The web layer comes from the container, so nothing here builds its own GameApi.
+     */
     static GameApi start(int port) throws IOException
     {
-        GameApi api = new GameApi();
+        GameApi api = Container.gameApi();
         api.start(port);
         return api;
     }

@@ -1,5 +1,7 @@
 package jchess;
 
+import com.google.inject.Inject;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -84,16 +86,27 @@ public class GameService
 
     private final Game game;
 
-    /** Starts a new game with a random player moving first. */
-    public GameService()
+    /**
+     * Runs the game the container hands in. This class no longer makes its own Game:
+     * jchess.AppModule says which board a game is, and Guice passes it here.
+     * @param game the board this service plays on, started by this constructor
+     */
+    @Inject
+    GameService(Game game)
     {
-        this(new Random());
+        this.game = game;
+        game.newGame();
     }
 
+    /** Test seam: builds its own three-player game with a fixed random starter. */
     GameService(Random random)
     {
-        game = new Game(BoardTopology.THREE_PLAYER, random);
-        game.newGame();
+        this(newGame(random));
+    }
+
+    private static Game newGame(Random random)
+    {
+        return new Game(BoardTopology.THREE_PLAYER, random);
     }
 
     /**
